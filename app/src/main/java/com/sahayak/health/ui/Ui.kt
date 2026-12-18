@@ -62,7 +62,7 @@ fun Double.f1(): String = String.format(java.util.Locale.US, "%.1f", this)
 fun Double.f2(): String = String.format(java.util.Locale.US, "%.2f", this)
 
 /** A scrolling page: a vertical column with helpers to add text, buttons and cards. */
-open class Column(val context: Context, private val target: LinearLayout) {
+open class Column(val context: Context, val target: LinearLayout) {
     fun dp(v: Int) = Ui.dp(context, v)
 
     fun add(v: View, topMarginDp: Int = 6): View {

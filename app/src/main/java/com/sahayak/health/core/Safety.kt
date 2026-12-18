@@ -58,7 +58,7 @@ object RedFlags {
     private val medical = listOf(
         "chest pain", "pain in my chest", "heart attack", "can't breathe", "cannot breathe", "cant breathe",
         "not able to breathe", "trouble breathing", "fainted", "unconscious", "stroke", "face drooping",
-        "slurred speech", "heavy bleeding", "seizure",
+        "slurred speech", "heavy bleeding", "seizure", "worst headache", "sudden severe headache",
         "seene mein dard", "seene me dard", "chhati mein dard", "saans nahi", "sans nahi", "behosh", "lakwa",
         "सीने में दर्द", "छाती में दर्द", "दिल का दौरा", "सांस नहीं", "साँस नहीं", "बेहोश", "लकवा", "खून बह", "दौरा पड़",
     )

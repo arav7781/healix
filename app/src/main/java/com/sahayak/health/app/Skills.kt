@@ -11,6 +11,8 @@ import android.provider.ContactsContract
 import com.sahayak.health.core.ContactMatcher
 import com.sahayak.health.core.GateDecision
 import com.sahayak.health.core.Lang
+import com.sahayak.health.core.SymptomCare
+import com.sahayak.health.core.Urgency
 import com.sahayak.health.core.ReminderTime
 import com.sahayak.health.core.Repeat
 import com.sahayak.health.core.TextMatch
@@ -67,7 +69,12 @@ class Skills(private val context: Context) {
 
     private fun prepareCall(call: ToolCall, userText: String, hindi: Boolean): Prepared = when (call.tool) {
         Tools.REPLY -> Prepared.RunNow { call.arg("text") }
-        Tools.EMERGENCY_HELP -> Prepared.ShowEmergency
+        // The model can over-react to an everyday symptom: the emergency card opens only
+        // when the person's own words sound urgent; otherwise calm advice.
+        Tools.EMERGENCY_HELP -> if (Urgency.urgent(userText)) Prepared.ShowEmergency else {
+            val kind = SymptomCare.match(userText)
+            Prepared.RunNow { if (kind != null) SymptomCare.advice(kind, hindi) else SymptomCare.gentleCheck(hindi) }
+        }
         Tools.OPEN_APP -> prepareOpenApp(call.arg("app"), hindi)
         Tools.SET_MEDICINE_REMINDER -> prepareReminder(call.arg("medicine"), call.arg("time"), userText, hindi)
         Tools.CALL_CONTACT -> prepareContactCall(call.arg("name"), hindi)

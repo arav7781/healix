@@ -1,35 +1,65 @@
-<p align="center"><img src="docs/healix-logo.png" width="220" alt="Healix logo"></p>
+<p align="center"><img src="docs/healix-banner.jpg" alt="Healix: offline health helper for Android. Your health. Our care." width="100%"></p>
 
-# Healix v0.2: offline AI health companion for Android
+# Healix v0.3: offline AI health companion for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.2 installs over v0.1 (same package, com.sahayak.health, and the same test key),
-so your imported model and settings stay.
+v0.3 installs over earlier versions (same package, com.sahayak.health, and the same
+test key), so your imported model and settings stay.
 
-## What's new in v0.2
-- **Voice**: tap the mic and speak in Hindi, Hinglish or English. Healix answers aloud
-  (Hindi voice for Hindi, Indian English otherwise). In hands-free mode it listens again
-  after asking you something, so you can just say "haan" or "nahi".
-- **New home screen**: an animated orb shows loading, listening, thinking and speaking;
-  replies stream word by word in a chat sheet; quick buttons for common asks.
-  Model details are hidden (Settings > Show model details turns them back on).
-- **Alarms fixed**: the time comes from your words, worked out in code. "At 8:58" said
-  at 8:57 PM now means 8:58 PM tonight. If you don't say "every day" or "once", the card
-  asks you. Relative times ("in 10 minutes", "30 मिनट बाद") ring once.
-- **Calls fixed**: "mom", "mummy", "मम्मी", "papa" and similar words find the contact
-  saved as Mom, Mummy, Maa and so on, and names match across Hindi and English spelling
-  ("aadi" finds Aadi). One match shows a "Call Aadi?" card; several show a pick list.
-- **Emergency**: "main gir gaya hoon" and similar now go to the emergency card.
-- **Instant answers**: "kitne baje hain?" and "aaj kya tarikh hai?" answer at once.
-- **Faster start**: the app saves its prepared prompt to a file, so after the first run
-  the first answer doesn't wait for it, and loading shows a percentage.
-- **Model inside the APK (optional)**: a build can carry the model, so nothing needs
-  importing. See "Putting the model inside the APK" below.
+## What's new in v0.3
+- **A cleaner, full-height chat**: a welcome page with big suggestion cards, then the
+  conversation gets the whole screen. The orb moves into the top bar, Healix's replies
+  read like a page, and an always-visible **SOS** button sits beside settings.
+- **Agents you can see**: six on-device agents handle each request: 👂 Listener,
+  🚑 Triage, 🧠 Planner, 🛡 Safety, ⚙ Action and 🩺 Lab. A panel shows which one is
+  working, and a line under each answer shows which ones took part. (It's one model and
+  plain code doing these steps on the phone; the panel makes each step visible.)
+- **Keeps working in the background**: while Healix loads or answers, a small
+  "Healix is working" notification keeps it running if you switch apps. When it
+  finishes, a notification says so. Anything that needs your OK, or that opens another
+  app, waits until you come back to Healix.
+- **Free health checks with the phone's sensors** (🩺 in the input bar, or say
+  "meri dhadkan check karo"). See below.
+- **Everyday symptoms**: "I have a headache" or "bukhar hai" now gets calm general advice
+  and the warning signs to watch for, instead of the emergency card. Red-flag words
+  (chest pain, fainting, "worst headache of my life" and so on) still open it.
+- **Voice error 13 fixed**: see Voice below.
+
+## Health checks (wellness estimates)
+
+> **These are wellness estimates, not medical tests.** They don't diagnose anything and
+> don't replace a lab test or a doctor. The app says this on every check and result.
+> Results are saved only on the phone.
+
+| Check | Sensor | How it works | Evidence |
+|---|---|---|---|
+| Heart rate, fingertip | Back camera + flash | Each beat changes how much flash light passes through the fingertip (photoplethysmography). 30 s; signal quality is graded, and beat-to-beat variation (RMSSD) is shown when the signal is good. | Contact fingertip PPG vs ECG showed good to very strong agreement at rest (Mather et al., *Frontiers in Digital Health* 2024) |
+| Heart rate, face (experimental) | Front camera | Tiny colour changes in face skin (remote PPG, CHROM method). Less accurate and sensitive to light, movement and skin tone, so labelled experimental. | Same review; rPPG is less reliable than contact |
+| Breathing rate | Accelerometer | Phone on the chest while lying down; the sensor feels the chest rise and fall. 60 s. | Smartphone accelerometer vs an FDA-cleared device: mean error 1.65 breaths/min (Valentine et al., *Digital Health* 2022) |
+| Leg strength (5 chair stands) | Accelerometer | Phone held to the chest; Healix counts the stands and times them, with safety guidance first. | Reference times by age from Bohannon et al., *Isokinetics and Exercise Science* 2010 |
+| Near vision | Screen | Tumbling-E test at 40 cm, sized from the screen's real pixel density; each eye. | Same approach as Peek Acuity (Bastawrous et al., *JAMA Ophthalmology* 2015), validated for distance vision |
+
+Sources:
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC10937558/
+- https://doaj.org/article/d8885f6a64564ad6bce473b4a0d78425
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC4293702/
+- https://www.nature.com/articles/s41746-022-00665-y (camera SpO2, below)
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC9769434/ (hearing screening, below)
+
+### Roadmap, after clinical testing and approval
+Oxygen level (SpO2) from the camera, a heart-rhythm (AFib) check, a hearing check
+(digits-in-noise, needs headphones), anaemia from a nail photo, and a cough check.
+These say something about illness, so they are not in the app. In India, software that
+diagnoses or screens for disease is likely to count as a medical device under the
+Medical Devices Rules, 2017 (CDSCO), and in the US the FDA's general wellness policy
+covers only low-risk wellness uses like the checks above. Phone-camera SpO2 in studies
+was still too far off for medical use (mean error about 5%, Hoffman et al., *npj Digital
+Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.2.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.2.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.3.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.3.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -40,12 +70,14 @@ A Q4_K_M file works too. An APK built with the model inside skips this step.
 
 ## 3. Voice
 The first time you tap the mic, allow the microphone. Healix uses the phone's own
-speech services and asks them to stay on the device:
-- For offline Hindi listening, install the offline speech pack: Settings > Google >
-  Search, Assistant and Voice > Voice > Offline speech recognition > Hindi.
-- For the Hindi voice: Settings > Accessibility > Text-to-speech > Install voice data >
-  Hindi (India). **⚙ > Setup > Voice** shows what your phone has.
-Without those packs some phones send speech to Google's servers. Healix itself never does.
+speech services and asks them to stay on the device.
+- **Listening in Hindi** needs the phone's offline Hindi speech pack. Without it Android
+  reports error 13 ("language unavailable"). Healix now asks the phone to download the
+  pack (Android 13 and newer), listens in English (India) meanwhile, and shows a button
+  to the voice settings: Offline speech recognition > Hindi.
+- **Speaking** needs the phone's Hindi or English (India) voice data. If it's missing,
+  Healix shows an **Install the voice** button and answers in text until then.
+**⚙ > Setup > Voice** shows what your phone has.
 
 ## 4. Speed and tests
 **⚙ > Speed** and **⚙ > Tests** work as in v0.1 (5 tokens/s gate, 9 of 10 tests).
@@ -73,10 +105,12 @@ about 150 to 400 MB of models.
 - `LICENSE` is a placeholder until a licence is chosen.
 
 ## Known limits
-- Not yet run on a real phone: the screens, voice and orb were built and checked on a
-  computer only. The engine and app logic were tested (35 automated checks).
-- Android may stop the engine if Healix sits in the background; keep it on screen.
+- Not yet run on a real phone: the screens, health checks, background service and voice
+  were built and checked on a computer only. The engine and app logic were tested
+  (54 automated checks).
 - Hindi listening quality depends on the phone's speech pack.
+- Health checks are wellness estimates (see above) and were not tested against
+  medical devices for this app.
 
 ## For developers: rebuilding
 
@@ -94,7 +128,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.2.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.3.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```
@@ -103,6 +137,9 @@ Or open the folder in Android Studio (it downloads the Android build tools itsel
 and use **Build > Build App Bundle(s) / APK(s) > Build APK(s)**, or run
 `./gradlew assembleDebug`. This project uses the same code and the prebuilt engines,
 so no NDK is needed. It wasn't possible to try this path on the build computer.
+On that path, replace the placeholder `android:priority="1073741824"` on `AgentService` in
+the manifest with `android:foregroundServiceType="specialUse"`; `build_apk.sh` does this
+itself with `tools/patch_fgs_type.py` because its older tools don't know the attribute.
 
 Core logic tests run on any computer with `./gradlew test` (Android Studio) or the
 JVM harness used during development.

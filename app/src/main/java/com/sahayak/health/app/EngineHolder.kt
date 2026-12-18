@@ -86,6 +86,8 @@ object EngineHolder {
         loadPercent = 0
         status = "Loading ${ModelFiles.displayName(file)}…"
         changed()
+        // Keep loading even if the person switches to another app.
+        Background.begin("Getting Healix ready")
         val format = formatChoice ?: ChatFormat.forModelFile(file.name)
         val app = context.applicationContext
         modelThread.execute {
@@ -143,7 +145,10 @@ object EngineHolder {
                 busy = false
                 loadPercent = -1
                 val result = ok
-                main.post { done(result); listeners.toList().forEach { it() } }
+                main.post {
+                    Background.end(if (result) "Healix is ready. Tap to talk." else null)
+                    done(result); listeners.toList().forEach { it() }
+                }
             }
         }
     }

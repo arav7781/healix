@@ -32,6 +32,8 @@ class Voice(context: Context, private val listener: Listener) {
         fun onListenError(message: String)
         fun onSpeakStart()
         fun onSpeakDone()
+        /** Something the person can fix in the phone's settings, like a missing language pack. */
+        fun onVoiceHelp(message: String, settingsAction: String, buttonLabel: String)
     }
 
     private val app = context.applicationContext
@@ -50,6 +52,13 @@ class Voice(context: Context, private val listener: Listener) {
 
     /** "hi-IN" understands Hindi and Hinglish (and plenty of English); "en-IN" is English only. */
     var language: String = "hi-IN"
+        set(v) { field = v; activeLanguage = v; triedFallback = false }
+    /** The language really used: falls back to English (India) when the Hindi pack is missing. */
+    private var activeLanguage = "hi-IN"
+    private var triedFallback = false
+    private var toldAboutPack = false
+    private var toldAboutTts = false
+    private var lastIntent: Intent? = null
 
     /** A short line for the Setup screen. */
     var describe: String = "Voice not started yet"
@@ -61,8 +70,10 @@ class Voice(context: Context, private val listener: Listener) {
         tts = TextToSpeech(app) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
-                hindiVoiceOk = (tts?.isLanguageAvailable(Locale("hi", "IN")) ?: -2) >= TextToSpeech.LANG_AVAILABLE
+                val hi = tts?.isLanguageAvailable(Locale("hi", "IN")) ?: -2
+                hindiVoiceOk = hi >= TextToSpeech.LANG_AVAILABLE
                 englishVoiceOk = (tts?.isLanguageAvailable(Locale("en", "IN")) ?: -2) >= TextToSpeech.LANG_AVAILABLE
+                if (hi == TextToSpeech.LANG_MISSING_DATA) main.post { tellTts() }
                 tts?.setSpeechRate(0.95f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
@@ -75,10 +86,24 @@ class Voice(context: Context, private val listener: Listener) {
                     override fun onError(utteranceId: String?) {
                         main.post { speaking = false; listener.onSpeakDone() }
                     }
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        main.post { speaking = false; listener.onSpeakDone(); tellTts() }
+                    }
                 })
             }
+            if (!ttsReady) main.post { tellTts() }
             updateDescription()
         }
+    }
+
+    /** The phone's voice couldn't speak: once, offer the screen where its voice data is installed. */
+    private fun tellTts() {
+        if (toldAboutTts) return
+        toldAboutTts = true
+        listener.onVoiceHelp(
+            "I can't speak out loud yet: the phone's Hindi or English (India) voice isn't installed. " +
+                "Install it once and it works offline. Until then I'll answer in text.",
+            "android.speech.tts.engine.INSTALL_TTS_DATA", "Install the voice")
     }
 
     private fun updateDescription() {
@@ -132,8 +157,8 @@ class Voice(context: Context, private val listener: Listener) {
         val r = recognizer ?: run { listener.onListenError("This phone has no speech recognizer. You can still type."); return }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, activeLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, activeLanguage)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
@@ -143,6 +168,7 @@ class Voice(context: Context, private val listener: Listener) {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
         }
         listening = true
+        lastIntent = intent
         try {
             r.startListening(intent)
             listener.onListening()
@@ -150,6 +176,25 @@ class Voice(context: Context, private val listener: Listener) {
             listening = false
             listener.onListenError("Couldn't start listening: ${t.message}")
         }
+    }
+
+    private fun tellPack(hindiMissing: Boolean) {
+        if (toldAboutPack) return
+        toldAboutPack = true
+        listener.onVoiceHelp(
+            if (hindiMissing) "The phone's offline Hindi speech pack isn't installed, so I'm listening in English (India) for now. " +
+                "To speak Hindi, add Hindi under the phone's voice input settings: Offline speech recognition, then Hindi."
+            else "The phone's offline speech pack isn't installed. Add one under the phone's voice input settings: " +
+                "Offline speech recognition, then English (India) or Hindi. It's a one-time download, then it works offline.",
+            "android.settings.VOICE_INPUT_SETTINGS", "Open voice settings")
+    }
+
+    /** Android 13+: SpeechRecognizer.triggerModelDownload, called by reflection (built against an older SDK). */
+    private fun requestPackDownload() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val r = recognizer ?: return
+        val i = lastIntent ?: return
+        try { SpeechRecognizer::class.java.getMethod("triggerModelDownload", Intent::class.java).invoke(r, i) } catch (_: Throwable) {}
     }
 
     fun stopListening() {
@@ -201,13 +246,35 @@ class Voice(context: Context, private val listener: Listener) {
 
         override fun onError(error: Int) {
             listening = false
+            // 12 = language not supported, 13 = language unavailable: the offline speech pack
+            // for this language isn't on the phone yet.
+            val packMissing = error == 12 || error == 13
+            if (packMissing && recognizerOnDevice) {
+                // Android 13+: ask the phone to download the pack (it shows its own prompt).
+                requestPackDownload()
+            }
             // The on-device recognizer may not know Hindi yet: fall back once to the phone's speech service.
-            if (recognizerOnDevice && (error == 12 || error == 13 || error == SpeechRecognizer.ERROR_CLIENT)) {
+            if (recognizerOnDevice && (packMissing || error == SpeechRecognizer.ERROR_CLIENT)) {
                 tryOnDevice = false
                 recognizer?.destroy()
                 recognizer = null
                 updateDescription()
                 if (error != SpeechRecognizer.ERROR_CLIENT) { listen(); return }
+            }
+            // Still no Hindi pack: listen in English (India), which most phones have offline,
+            // and tell the person once how to add Hindi.
+            if (packMissing && !triedFallback && activeLanguage != "en-IN") {
+                triedFallback = true
+                activeLanguage = "en-IN"
+                recognizer?.destroy(); recognizer = null
+                tellPack(hindiMissing = true)
+                listen()
+                return
+            }
+            if (packMissing) {
+                tellPack(hindiMissing = false)
+                listener.onListenError("The phone's offline speech pack is missing, so I can't listen yet. You can type for now.")
+                return
             }
             listener.onListenError(
                 when (error) {
@@ -219,6 +286,7 @@ class Voice(context: Context, private val listener: Listener) {
                         "The offline speech pack for this language isn't on the phone. See Settings, Voice."
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again in a moment."
                     SpeechRecognizer.ERROR_AUDIO -> "The microphone didn't work. Try again."
+                    SpeechRecognizer.ERROR_CLIENT -> "Listening stopped. Tap the orb to try again."
                     else -> "Listening stopped (code $error). Try again."
                 },
             )

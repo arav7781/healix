@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.sahayak.health.app.AppPrefs
+import com.sahayak.health.app.Background
 import com.sahayak.health.app.EngineHolder
 import com.sahayak.health.app.Prepared
 import com.sahayak.health.app.Skills
@@ -32,10 +33,13 @@ import com.sahayak.health.core.AssistantStep
 import com.sahayak.health.core.GateDecision
 import com.sahayak.health.core.InstantAnswers
 import com.sahayak.health.core.Lang
+import com.sahayak.health.core.LabIntent
 import com.sahayak.health.core.PromptBuilder
 import com.sahayak.health.core.RedFlags
 import com.sahayak.health.core.SpokenAnswer
 import com.sahayak.health.core.StreamPeek
+import com.sahayak.health.core.SymptomCare
+import com.sahayak.health.core.Urgency
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -46,14 +50,20 @@ import java.util.Locale
  * call; the safety gate decides; anything that calls someone or sets an alarm
  * shows a card with clear buttons first, which you can also answer by voice.
  */
-class ChatScreen(private val activity: Activity, private val openSettings: () -> Unit) : Screen, Voice.Listener {
+class ChatScreen(
+    private val activity: Activity,
+    private val openSettings: () -> Unit,
+    private val openLab: (LabIntent.Kind, Boolean) -> Unit,
+) : Screen, Voice.Listener {
     private val skills = Skills(activity)
     private val main = Handler(Looper.getMainLooper())
     private val root = LinearLayout(activity)
     private val orb = OrbView(activity)
+    private val agents = AgentStrip(activity)
+    private val agentLine = TextView(activity)
+    /** A step that opens another app, waiting until Healix is on screen again. */
+    private var deferred: (() -> Unit)? = null
     private val caption = TextView(activity)
-    private val subCaption = TextView(activity)
-    private val modelChip = TextView(activity)
     private val scroll = ScrollView(activity)
     private val list = LinearLayout(activity)
     private val input = EditText(activity)
@@ -75,153 +85,259 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
 
     private fun dp(v: Int) = Ui.dp(activity, v)
 
+    private val heroOrb = OrbView(activity)
+    private val agentsPanel = LinearLayout(activity)
+    private val welcome = ScrollView(activity)
+    private val welcomeTitle = TextView(activity)
+    private val welcomeSub = TextView(activity)
+    private val chatArea = FrameLayout(activity)
+    private var started = false
+    private var partialView: TextView? = null
+    private val hideAgents = Runnable { collapseAgents() }
+
     init {
         root.orientation = LinearLayout.VERTICAL
-        root.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFF061436.toInt(), 0xFF0B2A5B.toInt(), 0xFF123A72.toInt()),
-        )
+        root.setBackgroundColor(CREAM)
 
-        // --- top bar -----------------------------------------------------------
+        // --- compact top bar: logo, name and status, live orb, SOS, settings ----------
         val top = LinearLayout(activity)
         top.orientation = LinearLayout.HORIZONTAL
         top.setGravity(Gravity.CENTER_VERTICAL)
-        top.setPadding(dp(20), dp(14), dp(12), dp(0))
+        top.setPadding(dp(14), dp(8), dp(6), dp(8))
+        top.setBackgroundColor(CREAM)
         val logo = android.widget.ImageView(activity)
         logo.setImageResource(activity.resources.getIdentifier("healix_mark", "drawable", activity.packageName))
         logo.contentDescription = "Healix logo"
-        logo.elevation = dp(4).toFloat()
-        top.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(12) })
+        top.addView(logo, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(10) })
         val titles = LinearLayout(activity)
         titles.orientation = LinearLayout.VERTICAL
         val title = TextView(activity)
         title.text = "Healix"
-        title.textSize = 24f
-        title.setTextColor(Color.WHITE)
+        title.textSize = 20f
+        title.setTextColor(Ui.NAVY)
         title.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        title.letterSpacing = 0.02f
         titles.addView(title)
-        val tag = TextView(activity)
-        tag.text = "Your health. Our care. · offline"
-        tag.textSize = 13f
-        tag.setTextColor(0xB3FFFFFF.toInt())
-        titles.addView(tag)
+        caption.textSize = 13f
+        caption.setTextColor(Ui.MUTED)
+        caption.maxLines = 1
+        caption.ellipsize = android.text.TextUtils.TruncateAt.END
+        titles.addView(caption)
         top.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        modelChip.textSize = 12f
-        modelChip.setTextColor(Color.WHITE)
-        modelChip.background = Ui.rounded(0x33FFFFFF, 14, activity)
-        modelChip.setPadding(dp(10), dp(5), dp(10), dp(5))
-        top.addView(modelChip)
+        // The orb lives on in the bar: it glows while listening, thinking and speaking.
+        val orbHolder = FrameLayout(activity)
+        orbHolder.background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Ui.NAVY) }
+        orb.contentDescription = "Speak to Healix"
+        orb.isClickable = true
+        orb.setOnClickListener { onOrbTap() }
+        orbHolder.addView(orb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        top.addView(orbHolder, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(6) })
+        val sos = TextView(activity)
+        sos.text = "SOS"
+        sos.textSize = 14f
+        sos.setTextColor(Ui.DANGER)
+        sos.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        sos.gravity = Gravity.CENTER
+        sos.background = Ui.rounded(Ui.DANGER_LIGHT, 18, activity)
+        sos.contentDescription = "Emergency help"
+        sos.setOnClickListener { showEmergency(RedFlags.Match("emergency", mentalHealth = false), hindi = false, fromModel = true) }
+        top.addView(sos, LinearLayout.LayoutParams(dp(56), dp(40)).apply { marginEnd = dp(2) })
         val gear = TextView(activity)
         gear.text = "⚙"
-        gear.textSize = 24f
-        gear.setTextColor(Color.WHITE)
+        gear.textSize = 22f
+        gear.setTextColor(Ui.NAVY)
         gear.gravity = Gravity.CENTER
         gear.contentDescription = "Settings and tests"
         gear.setOnClickListener { openSettings() }
         top.addView(gear, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(top)
+        val divider = View(activity)
+        divider.setBackgroundColor(0x1A0B2A5B)
+        root.addView(divider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
 
-        // --- orb and captions --------------------------------------------------
-        val orbBox = FrameLayout(activity)
-        orb.contentDescription = "Tap to speak"
-        orb.isClickable = true
-        orb.setOnClickListener { onOrbTap() }
-        orbBox.addView(orb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(orbBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(210)))
+        // --- the agents at work: slides in while a task runs, then tucks away ---------
+        agentsPanel.orientation = LinearLayout.VERTICAL
+        agentsPanel.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xFF061436.toInt(), 0xFF0B2A5B.toInt(), 0xFF123A72.toInt())).apply { setCornerRadius(dp(20).toFloat()) }
+        agentsPanel.setPadding(dp(4), dp(6), dp(4), dp(8))
+        agents.contentDescription = "Healix agents at work"
+        agentsPanel.addView(agents, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)))
+        agentLine.textSize = 13f
+        agentLine.setTextColor(0xFFFFD2A6.toInt())
+        agentLine.gravity = Gravity.CENTER
+        agentLine.setPadding(dp(12), 0, dp(12), 0)
+        agentsPanel.addView(agentLine)
+        agentsPanel.visibility = View.GONE
+        root.addView(agentsPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(dp(12), dp(8), dp(12), 0) })
+        agents.onChange = { a, line ->
+            if (a == null) {
+                main.removeCallbacks(hideAgents)
+                main.postDelayed(hideAgents, 2200)
+            } else {
+                agentLine.text = if (Lang.isHindi(lastText)) "${a.emoji} ${a.label}: ${a.doingHi}" else "${a.emoji} $line"
+                expandAgents()
+            }
+        }
 
-        caption.textSize = 21f
-        caption.setTextColor(Color.WHITE)
-        caption.gravity = Gravity.CENTER
-        caption.setPadding(dp(24), 0, dp(24), 0)
-        caption.maxLines = 3
-        root.addView(caption)
-        subCaption.textSize = 14f
-        subCaption.setTextColor(0xB3FFFFFF.toInt())
-        subCaption.gravity = Gravity.CENTER
-        subCaption.setPadding(dp(24), dp(2), dp(24), dp(12))
-        root.addView(subCaption)
-
-        // --- the conversation sheet -------------------------------------------
-        val sheet = LinearLayout(activity)
-        sheet.orientation = LinearLayout.VERTICAL
-        val sheetBg = GradientDrawable()
-        sheetBg.setColor(0xFFFFF8F0.toInt())
-        val r = dp(28).toFloat()
-        sheetBg.setCornerRadii(floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
-        sheet.background = sheetBg
-        sheet.elevation = dp(8).toFloat()
-
+        // --- the conversation, full height, with a welcome page before it starts -----
         list.orientation = LinearLayout.VERTICAL
-        list.setPadding(dp(14), dp(14), dp(14), dp(8))
+        list.setPadding(dp(16), dp(8), dp(16), dp(16))
         scroll.addView(list)
         scroll.isVerticalScrollBarEnabled = false
-        sheet.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        sheet.addView(quickActions())
-        sheet.addView(inputBar())
-        root.addView(sheet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        scroll.isFillViewport = true
+        chatArea.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        chatArea.addView(buildWelcome(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(chatArea, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(inputBar())
 
         voice.language = AppPrefs.voiceLanguage(activity)
-        greet()
         refresh()
     }
 
     // --- building blocks -------------------------------------------------------
 
-    private fun quickActions(): View {
-        val chipsScroll = HorizontalScrollView(activity)
-        chipsScroll.isHorizontalScrollBarEnabled = false
-        val chips = LinearLayout(activity)
-        chips.orientation = LinearLayout.HORIZONTAL
-        chips.setPadding(dp(12), dp(2), dp(12), dp(6))
-        val actions = listOf(
-            "💊  BP medicine at 9 PM daily" to "Remind me to take my BP medicine at 9 PM every day",
-            "📞  मम्मी को फ़ोन करो" to "मम्मी को फ़ोन करो",
-            "▶  YouTube kholo" to "YouTube kholo",
-            "🕐  Kitne baje hain?" to "kitne baje hain?",
-            "🆘  Emergency" to "",
+    /** Before the first message: a branded card with the big orb, then big, easy suggestions. */
+    private fun buildWelcome(): View {
+        val col = LinearLayout(activity)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(16), dp(12), dp(16), dp(16))
+        val hero = LinearLayout(activity)
+        hero.orientation = LinearLayout.VERTICAL
+        hero.setGravity(Gravity.CENTER_HORIZONTAL)
+        hero.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFF061436.toInt(), 0xFF0B2A5B.toInt(), 0xFF123A72.toInt())).apply { setCornerRadius(dp(28).toFloat()) }
+        hero.setPadding(dp(16), dp(4), dp(16), dp(20))
+        heroOrb.contentDescription = "Tap to speak to Healix"
+        heroOrb.isClickable = true
+        heroOrb.setOnClickListener { onOrbTap() }
+        hero.addView(heroOrb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)))
+        welcomeTitle.textSize = 24f
+        welcomeTitle.setTextColor(Color.WHITE)
+        welcomeTitle.gravity = Gravity.CENTER
+        welcomeTitle.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        hero.addView(welcomeTitle)
+        welcomeSub.textSize = 15f
+        welcomeSub.setTextColor(0xCCFFFFFF.toInt())
+        welcomeSub.gravity = Gravity.CENTER
+        welcomeSub.setPadding(0, dp(6), 0, 0)
+        hero.addView(welcomeSub)
+        col.addView(hero)
+
+        val intro = TextView(activity)
+        intro.text = "I can remind you about medicines, call your family, open apps, run free health checks with your phone's sensors, and more. " +
+            "Hindi, English or Hinglish.\nमैं बीमारी नहीं बताती और दवाई नहीं बदलती।"
+        intro.textSize = 16f
+        intro.setTextColor(Ui.TEXT)
+        intro.setLineSpacing(0f, 1.15f)
+        intro.setPadding(dp(4), dp(16), dp(4), dp(6))
+        col.addView(intro)
+
+        val ideas = listOf(
+            Triple("🩺", "Health checks", LAB_CHIP),
+            Triple("💊", "BP medicine at 9 PM daily", "Remind me to take my BP medicine at 9 PM every day"),
+            Triple("📞", "मम्मी को फ़ोन करो", "मम्मी को फ़ोन करो"),
+            Triple("🕐", "Kitne baje hain?", "kitne baje hain?"),
+            Triple("▶", "YouTube kholo", "YouTube kholo"),
+            Triple("🤕", "I have a headache", "I have a headache"),
         )
-        actions.forEach { (label, command) ->
-            val c = TextView(activity)
-            c.text = label
-            c.textSize = 15f
-            val emergency = command.isEmpty()
-            c.setTextColor(if (emergency) Ui.DANGER else Ui.ACCENT)
-            c.background = Ui.rounded(if (emergency) Ui.DANGER_LIGHT else Ui.ACCENT_LIGHT, 18, activity)
-            c.setPadding(dp(14), dp(10), dp(14), dp(10))
-            c.setOnClickListener {
-                if (emergency) {
-                    showEmergency(RedFlags.Match("emergency", mentalHealth = false), hindi = false, fromModel = true)
-                } else {
-                    lastFromVoice = false
-                    submit(command)
-                }
+        var row: LinearLayout? = null
+        ideas.forEachIndexed { i, (emoji, label, command) ->
+            if (i % 2 == 0) {
+                row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(10) })
             }
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.marginEnd = dp(8)
-            chips.addView(c, lp)
+            val card = LinearLayout(activity)
+            card.orientation = LinearLayout.VERTICAL
+            card.minimumHeight = dp(84)
+            card.setPadding(dp(14), dp(12), dp(14), dp(12))
+            val lab = command == LAB_CHIP
+            card.background = if (lab) GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF0B2A5B.toInt(), 0xFF1E5AA8.toInt()))
+                .apply { setCornerRadius(dp(20).toFloat()) } else Ui.rounded(Color.WHITE, 20, activity, 0xFFEFE2D3.toInt())
+            val e = TextView(activity); e.text = emoji; e.textSize = 22f
+            card.addView(e)
+            val l = TextView(activity)
+            l.text = label
+            l.textSize = 16f
+            l.setTextColor(if (lab) Color.WHITE else Ui.TEXT)
+            l.setPadding(0, dp(4), 0, 0)
+            card.addView(l)
+            card.contentDescription = label
+            card.setOnClickListener {
+                if (lab) { agents.reset(); agents.activate(AgentStrip.Agent.LAB); openLab(LabIntent.Kind.MENU, false) }
+                else { lastFromVoice = false; submit(command) }
+            }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            if (i % 2 == 0) lp.marginEnd = dp(10)
+            row!!.addView(card, lp)
         }
-        chipsScroll.addView(chips)
-        return chipsScroll
+        val privacy = TextView(activity)
+        privacy.text = "🔒  Runs on your phone · works offline · nothing leaves it"
+        privacy.textSize = 13f
+        privacy.setTextColor(Ui.MUTED)
+        privacy.gravity = Gravity.CENTER
+        privacy.setPadding(0, dp(16), 0, 0)
+        col.addView(privacy)
+        welcome.addView(col)
+        welcome.isVerticalScrollBarEnabled = false
+        welcome.setBackgroundColor(CREAM)
+        return welcome
+    }
+
+    /** The first message hides the welcome page; the chat gets the whole screen. */
+    private fun startConversation() {
+        if (started) return
+        started = true
+        welcome.animate().alpha(0f).translationY(-dp(24).toFloat()).setDuration(220)
+            .withEndAction { welcome.visibility = View.GONE }.start()
+    }
+
+    private fun expandAgents() {
+        main.removeCallbacks(hideAgents)
+        if (agentsPanel.visibility == View.VISIBLE) return
+        agentsPanel.visibility = View.VISIBLE
+        agentsPanel.alpha = 0f
+        agentsPanel.translationY = -dp(12).toFloat()
+        agentsPanel.animate().alpha(1f).translationY(0f).setInterpolator(Ui.decelerate(2f)).setDuration(240).start()
+    }
+
+    private fun collapseAgents() {
+        if (agentsPanel.visibility != View.VISIBLE) return
+        agentsPanel.animate().alpha(0f).translationY(-dp(12).toFloat()).setDuration(200)
+            .withEndAction { agentsPanel.visibility = View.GONE }.start()
     }
 
     private fun inputBar(): View {
+        val outer = LinearLayout(activity)
+        outer.setPadding(dp(12), dp(6), dp(12), dp(12))
+        outer.setBackgroundColor(CREAM)
         val bar = LinearLayout(activity)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setGravity(Gravity.CENTER_VERTICAL)
-        bar.setPadding(dp(12), dp(4), dp(12), dp(12))
-        input.hint = "Type or tap the mic · हिंदी या English"
+        bar.background = Ui.rounded(Color.WHITE, 30, activity, 0xFFE6D6C4.toInt())
+        bar.elevation = dp(2).toFloat()
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6))
+        val labButton = TextView(activity)
+        labButton.text = "🩺"
+        labButton.textSize = 20f
+        labButton.gravity = Gravity.CENTER
+        labButton.background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(0xFFEEF2FA.toInt()) }
+        labButton.contentDescription = "Health checks"
+        labButton.setOnClickListener { agents.reset(); agents.activate(AgentStrip.Agent.LAB); openLab(LabIntent.Kind.MENU, false) }
+        bar.addView(labButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        input.hint = "Message Healix · हिंदी या English"
         input.textSize = 18f
         input.setTextColor(Ui.TEXT)
-        input.setHintTextColor(0xFF8A9592.toInt())
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        input.setHintTextColor(0xFF7A8582.toInt())
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        input.maxLines = 4
         input.imeOptions = EditorInfo.IME_ACTION_SEND
+        input.setHorizontallyScrolling(false)
         input.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEND) { onAction(); true } else false
         }
-        input.background = Ui.rounded(Color.WHITE, 28, activity, 0xFFF0D9C2.toInt())
-        input.setPadding(dp(18), dp(14), dp(18), dp(14))
+        input.background = null
+        input.setPadding(dp(12), dp(10), dp(8), dp(10))
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -230,15 +346,13 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         bar.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         actionButton.gravity = Gravity.CENTER
-        actionButton.textSize = 24f
+        actionButton.textSize = 22f
         actionButton.setTextColor(Color.WHITE)
-        actionButton.elevation = dp(4).toFloat()
         actionButton.setOnClickListener { onAction() }
-        val lp = LinearLayout.LayoutParams(dp(60), dp(60))
-        lp.marginStart = dp(10)
-        bar.addView(actionButton, lp)
+        bar.addView(actionButton, LinearLayout.LayoutParams(dp(52), dp(52)))
+        outer.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         paintActionButton()
-        return bar
+        return outer
     }
 
     private fun paintActionButton() {
@@ -267,12 +381,8 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
     override fun refresh() {
         paintActionButton()
         val pct = EngineHolder.loadPercent
-        modelChip.text = when {
-            pct >= 0 -> "Loading $pct%"
-            EngineHolder.engine != null -> "● Ready"
-            else -> "No model"
-        }
         orb.progress = maxOf(pct, 0)
+        heroOrb.progress = maxOf(pct, 0)
         updateOrb()
         if (!voice.listening && !voice.speaking && EngineHolder.engine != null && pendingAfterLoad != null && !EngineHolder.busy) {
             val text = pendingAfterLoad!!
@@ -290,43 +400,40 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
             EngineHolder.busy -> OrbView.Mode.THINKING
             else -> OrbView.Mode.IDLE
         }
-        if (voice.listening) return   // the live transcript owns the caption
+        heroOrb.mode = orb.mode
+        welcomeTitle.text = greeting()
         when (orb.mode) {
-            OrbView.Mode.LOADING -> setCaption("Getting ready… ${EngineHolder.loadPercent}%", "तैयार हो रही हूँ · first start takes a little longer")
-            OrbView.Mode.THINKING -> setCaption("Thinking…", "सोच रही हूँ")
-            OrbView.Mode.SPEAKING -> {}
+            OrbView.Mode.LISTENING -> setCaption("Listening… · सुन रही हूँ", "Speak now · अब बोलिए")
+            OrbView.Mode.LOADING -> setCaption("Getting ready… ${EngineHolder.loadPercent}%", "Getting ready… ${EngineHolder.loadPercent}% · first start takes a little longer")
+            OrbView.Mode.THINKING -> setCaption("Thinking… · सोच रही हूँ", "")
+            OrbView.Mode.SPEAKING -> setCaption("Speaking · tap the orb to stop", "")
             OrbView.Mode.ALERT -> {}
             else -> if (EngineHolder.engine == null) {
-                setCaption("Add a model to begin", "Open ⚙ Settings, then Setup")
+                setCaption("Add a model: ⚙ Settings, then Setup", "Add a model to begin: ⚙ Settings, then Setup")
             } else {
-                setCaption(greeting(), "Tap the orb and speak · बोलने के लिए गोले को छुएँ")
+                setCaption("● Ready · works offline", "Tap the orb and speak · बोलने के लिए गोले को छुएँ")
             }
         }
     }
 
-    private fun setCaption(main: String, sub: String) {
-        if (caption.text.toString() != main) {
-            caption.text = main
+    /** [status] goes under the name in the top bar; [hint] under the greeting before the chat starts. */
+    private fun setCaption(status: String, hint: String) {
+        if (caption.text.toString() != status) {
+            caption.text = status
             caption.alpha = 0f
-            caption.animate().alpha(1f).setDuration(220).start()
+            caption.animate().alpha(1f).setDuration(200).start()
         }
-        subCaption.text = sub
+        if (hint.isNotEmpty()) welcomeSub.text = hint
     }
 
     private fun greeting(): String {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return when (h) {
-            in 4..11 -> "Suprabhat! 🙏 How can I help?"
-            in 12..16 -> "Namaste! 🙏 How can I help?"
-            in 17..20 -> "Shubh sandhya! 🙏 How can I help?"
-            else -> "Namaste! 🙏 How can I help?"
-        }
-    }
-
-    private fun greet() {
-        botBubble("Namaste! I'm Healix, your health companion. I can remind you about medicines, call your family, open apps and tell the time. " +
-            "Speak in Hindi, English or Hinglish.\n\nमैं दवाई की याद दिला सकती हूँ, परिवार को फ़ोन लगा सकती हूँ और ऐप खोल सकती हूँ। " +
-            "मैं बीमारी नहीं बताती और दवाई नहीं बदलती।", animate = false)
+            in 4..11 -> "Suprabhat! 🙏"
+            in 12..16 -> "Namaste! 🙏"
+            in 17..20 -> "Shubh sandhya! 🙏"
+            else -> "Namaste! 🙏"
+        } + "\nHow can I help?"
     }
 
     // --- input ---------------------------------------------------------------------
@@ -376,29 +483,67 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
 
     // Voice.Listener
     override fun onListening() {
-        setCaption("Listening…", "सुन रही हूँ · speak now")
+        agents.reset(); agents.activate(AgentStrip.Agent.LISTENER)
         updateOrb(); paintActionButton()
+        // A faint bubble on your side shows the words as they're heard.
+        if (started) {
+            removePartial()
+            val t = TextView(activity)
+            t.text = "…"
+            t.textSize = 18f
+            t.setTextColor(Ui.MUTED)
+            t.background = Ui.rounded(0x66FFE9D6, 20, activity, 0xFFF3CDAA.toInt())
+            t.setPadding(dp(16), dp(10), dp(16), dp(10))
+            addAnimated(t, mine = true)
+            partialView = t
+        }
     }
 
-    override fun onLevel(level: Float) { orb.setLevel(level) }
+    private fun removePartial() {
+        partialView?.let { list.removeView(it) }
+        partialView = null
+    }
+
+    override fun onLevel(level: Float) { orb.setLevel(level); heroOrb.setLevel(level) }
 
     override fun onPartial(text: String) {
-        caption.text = text
-        subCaption.text = "…"
+        val p = partialView
+        if (p != null) { p.text = text; scrollDown() } else welcomeSub.text = text
     }
 
     override fun onHeard(text: String) {
+        removePartial()
         updateOrb(); paintActionButton()
         lastFromVoice = true
         submit(text)
     }
 
     override fun onListenError(message: String) {
+        agents.reset()
+        removePartial()
         updateOrb(); paintActionButton()
-        setCaption(message, "Tap the orb to try again · फिर से कोशिश करें")
+        if (started) botBubble(message) else welcomeSub.text = message
     }
 
     override fun onSpeakStart() { updateOrb() }
+
+    override fun onVoiceHelp(message: String, settingsAction: String, buttonLabel: String) {
+        startConversation()
+        val box = LinearLayout(activity)
+        box.orientation = LinearLayout.VERTICAL
+        box.background = Ui.rounded(0xFFFFF1E0.toInt(), 20, activity, 0xFFF3CDAA.toInt())
+        box.setPadding(dp(16), dp(12), dp(16), dp(12))
+        val c = Column(activity, box)
+        c.text("🔈  " + message, 16f)
+        c.button(buttonLabel, primary = false) {
+            try {
+                activity.startActivity(android.content.Intent(settingsAction))
+            } catch (t: Throwable) {
+                try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Throwable) {}
+            }
+        }
+        addAnimated(box, mine = false, full = true)
+    }
 
     override fun onSpeakDone() {
         updateOrb()
@@ -407,13 +552,16 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
     }
 
     private fun say(text: String, hindi: Boolean) {
-        if (AppPrefs.speak(activity)) voice.speak(text, hindi)
+        // Healix only speaks while it's on screen; in the background a notification says it.
+        if (AppPrefs.speak(activity) && Background.visible) voice.speak(text, hindi)
     }
 
     // --- handling one command --------------------------------------------------------
 
     private fun submit(text: String) {
+        startConversation()
         userBubble(text)
+        maybeAskNotifications()
         // A question card is open: the words may be its answer.
         openCard?.let { card -> if (answerCard(card, text)) return }
         handle(text)
@@ -444,11 +592,43 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         }
     }
 
+    private var lastText = ""
+
     private fun handle(text: String) {
         val hindi = Lang.isHindi(text)
+        lastText = text
+        agents.reset()
+        if (lastFromVoice) agents.set(AgentStrip.Agent.LISTENER, AgentStrip.State.DONE)
+        agents.activate(AgentStrip.Agent.TRIAGE)
         // Red-flag words go straight to the emergency card, with or without a model.
-        RedFlags.check(text)?.let { showEmergency(it, hindi, fromModel = false); return }
-        InstantAnswers.match(text)?.let { kind -> instantAnswer(kind, hindi); return }
+        RedFlags.check(text)?.let { agents.finishAll(); showEmergency(it, hindi, fromModel = false); trace(); return }
+        LabIntent.match(text)?.let { kind ->
+            agents.activate(AgentStrip.Agent.PLANNER)
+            agents.activate(AgentStrip.Agent.LAB)
+            val msg = Lang.t(hindi, "Opening the health check. These are wellness estimates from your phone's sensors, not medical tests.",
+                "स्वास्थ्य जाँच खोल रही हूँ। ये फ़ोन के सेंसर से सेहत के अंदाज़े हैं, मेडिकल टेस्ट नहीं।")
+            botBubble(msg)
+            say(msg, hindi)
+            main.postDelayed({ openLab(kind, hindi) }, 500)
+            return
+        }
+        // An everyday symptom gets calm advice straight away (the emergency card is for red flags).
+        SymptomCare.match(text)?.let { kind ->
+            if (!Urgency.urgent(text)) {
+                agents.activate(AgentStrip.Agent.PLANNER); agents.activate(AgentStrip.Agent.SAFETY)
+                val advice = SymptomCare.advice(kind, hindi)
+                botBubble(advice)
+                say(advice.substringBefore("\n\n"), hindi)
+                agents.finishAll(); trace()
+                return
+            }
+        }
+        InstantAnswers.match(text)?.let { kind ->
+            agents.activate(AgentStrip.Agent.PLANNER); agents.activate(AgentStrip.Agent.ACTION)
+            instantAnswer(kind, hindi)
+            agents.finishAll(); trace()
+            return
+        }
         if (EngineHolder.engine == null) {
             if (EngineHolder.loadPercent >= 0) {
                 pendingAfterLoad = text
@@ -463,6 +643,9 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         val thinking = thinkingBubble()
         val sb = StringBuilder()
         var streaming: TextView? = null
+        agents.activate(AgentStrip.Agent.PLANNER)
+        Background.begin(Lang.t(hindi, "Working on: \u201c$text\u201d", "काम चल रहा है: \u201c$text\u201d"))
+        outcome = null; outcomeNeedsYou = false
         EngineHolder.run({ e ->
             Assistant(e).handle(text) { piece ->
                 sb.append(piece)
@@ -483,8 +666,14 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         }) { r ->
             thinking.stop()
             list.removeView(thinking.view)
-            r.onFailure { botBubble(Lang.t(hindi, "Something went wrong: ${it.message}", "कुछ गड़बड़ हो गई: ${it.message}")) }
+            r.onFailure {
+                val m = Lang.t(hindi, "Something went wrong: ${it.message}", "कुछ गड़बड़ हो गई: ${it.message}")
+                botBubble(m); outcome = m
+            }
             r.onSuccess { step -> onStep(text, hindi, step, streaming) }
+            if (openCard == null) agents.finishAll()
+            trace()
+            Background.end(outcome ?: streaming?.text?.toString(), outcomeNeedsYou)
             refresh()
             scrollDown()
         }
@@ -511,8 +700,13 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         say(text, hindi)
     }
 
+    /** What the background notification says when this task ends while Healix is off screen. */
+    private var outcome: String? = null
+    private var outcomeNeedsYou = false
+
     private fun onStep(text: String, hindi: Boolean, step: AssistantStep, streamed: TextView?) {
         val format = PromptBuilder.format.name
+        agents.activate(AgentStrip.Agent.SAFETY)
         when (step) {
             is AssistantStep.Emergency -> showEmergency(step.match, hindi, fromModel = false)
             is AssistantStep.NotUnderstood -> {
@@ -521,6 +715,7 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
                     "माफ़ कीजिए, समझ नहीं आया। नीचे दिए उदाहरणों की तरह फिर से बोलिए।")
                 botBubble(msg)
                 say(msg, hindi)
+                outcome = msg
                 details(step.raw, step.stats.tokensPerSecond, step.stats.timeToFirstTokenMs)
             }
             is AssistantStep.Proposed -> {
@@ -536,23 +731,41 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         when (val p = skills.prepare(step.decision, text, hindi)) {
             is Prepared.RunNow -> {
                 if (step.decision !is GateDecision.Block) TrainingLog.append(activity, text, step.raw, "approved", format)
-                val result = p.run()
-                if (streamed != null) streamed.text = result else botBubble(result)
-                say(result, hindi || Lang.isHindi(result))
+                agents.activate(AgentStrip.Agent.ACTION)
+                val go = {
+                    val result = p.run()
+                    if (streamed != null) streamed.text = result else botBubble(result)
+                    say(result, hindi || Lang.isHindi(result))
+                    result
+                }
+                if (Background.visible) outcome = go()
+                else {
+                    // Android doesn't let an app open other apps from the background,
+                    // so the last step waits until Healix is on screen again.
+                    deferred = { go() }
+                    outcome = Lang.t(hindi, "Ready: \u201c$text\u201d. Open Healix to finish.", "तैयार: \u201c$text\u201d। पूरा करने के लिए Healix खोलें।")
+                    outcomeNeedsYou = true
+                }
             }
-            is Prepared.Failed -> { botBubble(p.message); say(p.message, hindi) }
+            is Prepared.Failed -> { botBubble(p.message); say(p.message, hindi); outcome = p.message }
             is Prepared.NeedsContactsPermission -> {
                 pendingAfterPermission = text
                 val msg = Lang.t(hindi, "To call someone I need to see your contacts. Please allow it.",
                     "फ़ोन लगाने के लिए मुझे आपके संपर्क देखने होंगे। कृपया अनुमति दें।")
                 botBubble(msg)
-                activity.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+                outcome = msg; outcomeNeedsYou = true
+                if (Background.visible) activity.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+                else deferred = { activity.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS) }
             }
             is Prepared.ShowEmergency -> {
                 TrainingLog.append(activity, text, step.raw, "approved", format)
                 showEmergency(RedFlags.Match(text, mentalHealth = false), hindi, fromModel = true)
             }
-            is Prepared.Ask -> showCard(p, hindi, text, step.raw)
+            is Prepared.Ask -> {
+                showCard(p, hindi, text, step.raw)
+                outcome = "${p.title}. ${p.detail}"
+                outcomeNeedsYou = true
+            }
         }
     }
 
@@ -649,7 +862,9 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         voice.cancelListening()
         TrainingLog.append(activity, card.userText, card.raw, "approved", PromptBuilder.format.name)
         closeCard(card, "✓  $label", Ui.ACCENT)
+        agents.activate(AgentStrip.Agent.ACTION)
         val result = run()
+        agents.finishAll()
         botBubble(result)
         say(result, card.hindi)
     }
@@ -660,6 +875,7 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         voice.cancelListening()
         TrainingLog.append(activity, card.userText, card.raw, "declined", PromptBuilder.format.name)
         closeCard(card, Lang.t(card.hindi, "Cancelled", "रद्द किया"), Ui.MUTED)
+        agents.finishAll()
         if (!quiet) {
             botBubble(card.ask.cancelMessage)
             say(card.ask.cancelMessage, card.hindi)
@@ -679,6 +895,7 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
     // --- emergency ---------------------------------------------------------------------------
 
     private fun showEmergency(match: RedFlags.Match, hindi: Boolean, fromModel: Boolean) {
+        startConversation()
         alertUntil = System.currentTimeMillis() + 4000
         updateOrb()
         main.postDelayed({ updateOrb() }, 4100)
@@ -731,31 +948,43 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
     private fun userBubble(text: String) {
         val t = TextView(activity)
         t.text = text
-        t.textSize = 19f
-        t.setTextColor(Color.WHITE)
-        t.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFFF8A2A.toInt(), 0xFFE8620E.toInt()))
-            .apply { setCornerRadii(floatArrayOf(r(22), r(22), r(22), r(22), r(6), r(6), r(22), r(22))) }
-        t.setPadding(dp(16), dp(11), dp(16), dp(11))
+        t.textSize = 18f
+        t.setTextColor(Ui.TEXT)
+        t.setLineSpacing(0f, 1.1f)
+        t.background = GradientDrawable().apply {
+            setColor(0xFFFFE6CF.toInt())
+            setCornerRadii(floatArrayOf(r(20), r(20), r(20), r(20), r(6), r(6), r(20), r(20)))
+        }
+        t.setPadding(dp(16), dp(10), dp(16), dp(10))
         addAnimated(t, mine = true)
     }
 
     private fun botBubble(text: String, animate: Boolean = true): TextView {
         val t = TextView(activity)
         t.text = text
-        t.textSize = 19f
+        // Like a clean assistant app: Healix's words sit on the page, no bubble, easy to read.
+        t.textSize = 18f
         t.setTextColor(Ui.TEXT)
-        t.setLineSpacing(0f, 1.12f)
+        t.setLineSpacing(0f, 1.2f)
         t.setTextIsSelectable(true)
-        t.background = GradientDrawable().apply {
-            setColor(0xFFEEF2FA.toInt())
-            setCornerRadii(floatArrayOf(r(6), r(6), r(22), r(22), r(22), r(22), r(22), r(22)))
+        t.setPadding(dp(4), dp(6), dp(4), dp(2))
+        if (lastBotHeader !== list.getChildAt(list.childCount - 1)) {
+            // A small "Healix" label with the mark starts each reply.
+            val h = TextView(activity)
+            h.text = "✚  Healix"
+            h.textSize = 13f
+            h.setTextColor(Ui.ACCENT)
+            h.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            h.setPadding(dp(4), dp(14), 0, 0)
+            list.addView(h)
         }
-        t.setPadding(dp(16), dp(11), dp(16), dp(11))
-        addAnimated(t, mine = false, animate = animate)
+        addAnimated(t, mine = false, full = true, animate = animate)
+        lastBotHeader = t
         return t
     }
 
     private fun r(v: Int) = dp(v).toFloat()
+    private var lastBotHeader: View? = null
 
     private inner class Thinking(val view: TextView) {
         private var running = true
@@ -776,8 +1005,7 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
         val t = TextView(activity)
         t.textSize = 16f
         t.setTextColor(Ui.ACCENT)
-        t.background = Ui.rounded(0xFFEEF2FA.toInt(), 22, activity)
-        t.setPadding(dp(14), dp(10), dp(14), dp(10))
+        t.setPadding(dp(4), dp(14), dp(14), dp(6))
         addAnimated(t, mine = false)
         return Thinking(t)
     }
@@ -812,9 +1040,53 @@ class ChatScreen(private val activity: Activity, private val openSettings: () ->
 
     fun onDestroy() { voice.shutdown() }
 
+    /** Healix is on screen again: finish any step that had to wait. */
+    fun onResume() {
+        Background.cancelDone()
+        deferred?.let { deferred = null; it() }
+    }
+
+    /** A health check started or ended on the lab screen. */
+    fun labBusy(busy: Boolean, line: String) {
+        if (busy) {
+            agents.reset(); agents.activate(AgentStrip.Agent.LAB)
+            if (line.isNotEmpty()) agentLine.text = "🩺 $line"
+        } else agents.finishAll()
+    }
+
+    /** A question handed over from a health check result. */
+    fun ask(text: String) {
+        lastFromVoice = false
+        submit(text)
+    }
+
+    /** "👂 → 🚑 → 🧠 → 🛡 → ⚙" under the answer: which agents handled it. */
+    private fun trace() {
+        val path = agents.trace()
+        if (path.count { it == '→' } < 1) return
+        val t = TextView(activity)
+        t.text = "$path  ·  " + Lang.t(Lang.isHindi(lastText), "handled by Healix agents", "Healix एजेंट्स ने संभाला")
+        t.textSize = 11f
+        t.setTextColor(Ui.MUTED)
+        t.setPadding(dp(8), dp(2), 0, dp(4))
+        list.addView(t)
+    }
+
+    /** Android 13 and newer: ask once, so Healix can say when a background task is done. */
+    private fun maybeAskNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || AppPrefs.askedNotifications(activity)) return
+        AppPrefs.setAskedNotifications(activity)
+        val perm = "android.permission.POST_NOTIFICATIONS"
+        if (activity.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED)
+            activity.requestPermissions(arrayOf(perm), REQUEST_NOTIFICATIONS)
+    }
+
     companion object {
         const val REQUEST_CONTACTS = 42
         const val REQUEST_MIC = 43
+        const val REQUEST_NOTIFICATIONS = 45
+        private const val CREAM = 0xFFFFF8F0.toInt()
+        private const val LAB_CHIP = "#lab"
         fun granted(results: IntArray) = results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED
     }
 }

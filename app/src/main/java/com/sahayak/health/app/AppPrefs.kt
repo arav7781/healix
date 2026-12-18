@@ -23,4 +23,8 @@ object AppPrefs {
     /** Show the model's raw JSON and speed under each answer (for testing). */
     fun showDetails(c: Context) = p(c).getBoolean("details", false)
     fun setShowDetails(c: Context, v: Boolean) = p(c).edit().putBoolean("details", v).apply()
+
+    /** Whether Healix already asked for the notification permission (Android 13 and newer). */
+    fun askedNotifications(c: Context) = p(c).getBoolean("asked_notif", false)
+    fun setAskedNotifications(c: Context) = p(c).edit().putBoolean("asked_notif", true).apply()
 }

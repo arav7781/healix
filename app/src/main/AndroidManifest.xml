@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Healix (formerly Sahayak), phase 1 v0.2. RULE: never add android.permission.INTERNET (see CLAUDE.md).
+  Healix (formerly Sahayak), phase 1 v0.3. RULE: never add android.permission.INTERNET (see CLAUDE.md).
   The app opens model download pages in the phone's browser instead.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -11,6 +11,19 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- To hear you when you tap the orb or the mic. Asked for the first time you tap it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Health checks: the camera (and flash as a torch) reads skin colour for heart rate.
+         Asked for the first time you start a camera check. Pictures are never saved or sent. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Keeps a task running when you leave the app, with a "Healix is working" notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Android 13+: to say when a background task is done. Asked once. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
     <!-- Apps this app needs to see (Android 11+ hides other apps unless listed). -->
     <queries>
@@ -51,5 +64,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Keeps Healix's agents working in the background while a task you started runs.
+             android:priority below is a placeholder: build_apk.sh rewrites it in the built
+             manifest to android:foregroundServiceType="specialUse" (0x40000000), which the
+             build's API 23 tools don't know. -->
+        <service
+            android:name="com.sahayak.health.app.AgentService"
+            android:exported="false"
+            android:priority="1073741824">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device AI assistant finishing a task the user started" />
+        </service>
     </application>
 </manifest>

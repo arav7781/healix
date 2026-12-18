@@ -10,7 +10,9 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.sahayak.health.core.LabIntent
 import com.sahayak.health.ui.ChatScreen
+import com.sahayak.health.ui.LabScreen
 import com.sahayak.health.ui.Screen
 import com.sahayak.health.ui.SetupScreen
 import com.sahayak.health.ui.SpeedScreen
@@ -23,6 +25,8 @@ import com.sahayak.health.ui.Ui
  */
 class MainActivity : Activity() {
     private lateinit var chat: ChatScreen
+    private lateinit var lab: LabScreen
+    private var inLab = false
     private lateinit var setup: SetupScreen
     private lateinit var tabs: List<Pair<String, Screen>>
     private val frame by lazy { FrameLayout(this) }
@@ -41,8 +45,11 @@ class MainActivity : Activity() {
         window.statusBarColor = 0xFF061436.toInt()
         window.navigationBarColor = 0xFFFFF8F0.toInt()
         ModelFiles.dir(this)
+        Background.init(this)
+        Background.visible = true
 
-        chat = ChatScreen(this) { openSettings(0) }
+        chat = ChatScreen(this, { openSettings(0) }, { kind, hindi -> openLab(kind, hindi) })
+        lab = LabScreen(this, { closeLab() }, { busy, line -> chat.labBusy(busy, line) }, { q -> chat.ask(q) })
         setup = SetupScreen(this) { chat.voice.describe }
         tabs = listOf("Setup" to setup, "Speed" to SpeedScreen(this), "Tests" to TestsScreen(this))
         settingsView = buildSettings()
@@ -50,6 +57,8 @@ class MainActivity : Activity() {
         frame.addView(chat.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(settingsView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         settingsView.visibility = View.GONE
+        frame.addView(lab.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        lab.view.visibility = View.GONE
         setContentView(frame)
 
         EngineHolder.addListener(listener)
@@ -107,6 +116,24 @@ class MainActivity : Activity() {
         return root
     }
 
+    private fun openLab(kind: LabIntent.Kind, hindi: Boolean) {
+        lab.hindi = hindi
+        lab.open(kind)
+        if (inLab) return
+        inLab = true
+        lab.view.visibility = View.VISIBLE
+        lab.view.translationY = frame.height.toFloat().coerceAtLeast(1f)
+        lab.view.animate().translationY(0f).setInterpolator(Ui.decelerate(2f)).setDuration(300).start()
+    }
+
+    private fun closeLab() {
+        if (!inLab) return
+        inLab = false
+        lab.stop()
+        lab.view.animate().translationY(frame.height.toFloat()).setDuration(240)
+            .withEndAction { lab.view.visibility = View.GONE }.start()
+    }
+
     private fun openSettings(tab: Int) {
         inSettings = true
         showTab(tab)
@@ -135,22 +162,31 @@ class MainActivity : Activity() {
 
     @Deprecated("Plain Activity API, fine for this app")
     override fun onBackPressed() {
-        if (inSettings) closeSettings() else super.onBackPressed()
+        when {
+            inLab -> lab.back()
+            inSettings -> closeSettings()
+            else -> super.onBackPressed()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        Background.visible = true
+        chat.onResume()
         chat.refresh()
         if (inSettings) tabs[current].second.refresh()
     }
 
     override fun onPause() {
+        Background.visible = false
         chat.onPause()
+        if (inLab) lab.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
         EngineHolder.removeListener(listener)
+        lab.stop()
         chat.onDestroy()
         super.onDestroy()
     }
@@ -170,6 +206,7 @@ class MainActivity : Activity() {
         when (requestCode) {
             ChatScreen.REQUEST_CONTACTS -> chat.onContactsPermission(ChatScreen.granted(grantResults))
             ChatScreen.REQUEST_MIC -> chat.onMicPermission(ChatScreen.granted(grantResults))
+            LabScreen.REQUEST_CAMERA -> lab.onCameraPermission(ChatScreen.granted(grantResults))
         }
     }
 }

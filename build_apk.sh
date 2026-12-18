@@ -12,8 +12,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/build"
 JARS="${SAHAYAK_JARS:-$HOME/.cache/sahayak-build-jars}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=2
-VERSION_NAME=0.2.0
+VERSION_CODE=3
+VERSION_NAME=0.3.0
 MODEL="${SAHAYAK_MODEL:-}"
 PKG=com.sahayak.health
 
@@ -67,6 +67,13 @@ fi
 echo "Healix $VERSION_NAME" > "$B/assets/version.txt"
 aapt package -f -M "$B/AndroidManifest.xml" -S "$HERE/app/src/main/res" -A "$B/assets" -I "$ANDROID_JAR" \
   --min-sdk-version 28 --target-sdk-version 34 -F "$B/unsigned.apk"
+# Android 14 needs foregroundServiceType on the background service; see tools/patch_fgs_type.py.
+rm -rf "$B/mf"; mkdir -p "$B/mf"
+(cd "$B/mf" && unzip -q "$B/unsigned.apk" AndroidManifest.xml)
+python3 "$HERE/tools/patch_fgs_type.py" "$B/mf/AndroidManifest.xml"
+(cd "$B/mf" && aapt remove "$B/unsigned.apk" AndroidManifest.xml && aapt add "$B/unsigned.apk" AndroidManifest.xml >/dev/null)
+aapt dump xmltree "$B/unsigned.apk" AndroidManifest.xml | grep -q '(0x01010599)=(type 0x1[01])0x40000000' \
+  || { echo "foregroundServiceType patch did not take"; exit 1; }
 
 echo "5/6 Adding code and the engine programs"
 mkdir -p "$B/apk/lib/arm64-v8a"
