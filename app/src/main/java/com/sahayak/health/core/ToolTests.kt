@@ -1,8 +1,8 @@
 package com.sahayak.health.core
 
 /**
- * The Phase 1 gate: 10 spoken-style commands, English and Hindi.
- * The gate passes when at least 9 of 10 produce the right tool call.
+ * The agent gate: 14 spoken-style commands, English, Hindi and Hinglish.
+ * The gate passes when at least 13 of 14 produce the right tool call.
  *
  * [expect] lists, for each argument, words of which at least one must appear
  * in the model's value (case-insensitive). Times must match exactly.
@@ -22,7 +22,7 @@ data class ToolTestOutcome(
 )
 
 object ToolTests {
-    const val GATE_PASS_COUNT = 9
+    const val GATE_PASS_COUNT = 13
 
     val cases: List<ToolTestCase> = listOf(
         ToolTestCase(
@@ -74,6 +74,26 @@ object ToolTests {
             "Sugar ki goli subah 7:30 baje yaad dilana",
             Tools.SET_MEDICINE_REMINDER,
             mapOf("medicine" to listOf("sugar", "शुगर", "goli", "गोली"), "time" to listOf("07:30")),
+        ),
+        ToolTestCase(
+            "Can you check my heart rate?",
+            Tools.LAB_TEST,
+            mapOf("test" to listOf("heart_rate")),
+        ),
+        ToolTestCase(
+            "meri saans ki speed naap do",
+            Tools.LAB_TEST,
+            mapOf("test" to listOf("breathing")),
+        ),
+        ToolTestCase(
+            "WhatsApp pe Papa ko bolo ki main 8 baje aaunga",
+            Tools.SEND_WHATSAPP,
+            mapOf("name" to listOf("papa", "पापा"), "message" to listOf("8", "aaunga", "आऊँगा")),
+        ),
+        ToolTestCase(
+            "Open Instagram and show my messages",
+            Tools.PHONE_TASK,
+            mapOf("app" to listOf("instagram"), "task" to listOf("message")),
         ),
     )
 

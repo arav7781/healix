@@ -248,7 +248,7 @@ class MainActivity : Activity() {
         when (requestCode) {
             ChatScreen.REQUEST_CONTACTS -> chat.onContactsPermission(ChatScreen.granted(grantResults))
             ChatScreen.REQUEST_MIC -> chat.onMicPermission(ChatScreen.granted(grantResults))
-            LabScreen.REQUEST_CAMERA -> lab.onCameraPermission(ChatScreen.granted(grantResults))
+            LabScreen.REQUEST_CAMERA -> { val g = ChatScreen.granted(grantResults); lab.onCameraPermission(g); chat.onLabCameraPermission(g) }
             WorkoutScreen.REQUEST_CAMERA -> workout.onCameraPermission(ChatScreen.granted(grantResults))
             ChatScreen.REQUEST_STEPS -> chat.onStepsPermission(ChatScreen.granted(grantResults))
         }

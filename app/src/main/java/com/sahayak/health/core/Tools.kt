@@ -34,6 +34,9 @@ object Tools {
     const val LIVE_WORKOUT = "live_workout"
     const val APP_SEARCH = "app_search"
     const val WEB_SEARCH = "web_search"
+    const val SEND_WHATSAPP = "send_whatsapp"
+    const val PHONE_TASK = "phone_task"
+    const val LAB_TEST = "lab_test"
 
     val all: List<ToolSpec> = listOf(
         ToolSpec(
@@ -89,6 +92,27 @@ object Tools {
                 ParamSpec("app", "The app, for example YouTube"),
                 ParamSpec("query", "What to search for or play"),
             ),
+        ),
+        ToolSpec(
+            SEND_WHATSAPP,
+            "Send a WhatsApp message to a contact (Healix asks the user before sending).",
+            listOf(
+                ParamSpec("name", "The person's name or relation, as the user said it"),
+                ParamSpec("message", "The message, in the user's own words", maxLength = 200),
+            ),
+        ),
+        ToolSpec(
+            PHONE_TASK,
+            "Do a task inside another app, like showing messages in Instagram or opening a chat.",
+            listOf(
+                ParamSpec("app", "The app, for example Instagram"),
+                ParamSpec("task", "What to do inside it, in the user's words", maxLength = 120),
+            ),
+        ),
+        ToolSpec(
+            LAB_TEST,
+            "Run a free health check with the phone's sensors: heart_rate, face_heart_rate, breathing, sit_to_stand or near_vision.",
+            listOf(ParamSpec("test", "heart_rate, face_heart_rate, breathing, sit_to_stand or near_vision")),
         ),
         ToolSpec(
             WEB_SEARCH,

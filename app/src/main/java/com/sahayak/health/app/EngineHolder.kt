@@ -41,7 +41,18 @@ object EngineHolder {
         private set
     var status: String = "No model loaded yet."
         private set
-    var threads: Int = 4
+    /** One thread per fast core: llama.cpp waits for its slowest thread, so small cores only slow it down. */
+    var threads: Int = fastCores()
+
+    fun fastCores(): Int = try {
+        val maxes = (0 until 16).mapNotNull { i ->
+            java.io.File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq").takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
+        }
+        if (maxes.isEmpty()) 4 else {
+            val top = maxes.maxOrNull() ?: 0L
+            maxes.count { it >= top * 7 / 10 }.coerceIn(2, 6)
+        }
+    } catch (t: Throwable) { 4 }
 
     /** 0 to 100 while a model loads; -1 when no load is running. */
     @Volatile var loadPercent: Int = -1

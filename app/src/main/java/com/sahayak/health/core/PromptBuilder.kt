@@ -9,6 +9,24 @@ package com.sahayak.health.core
  */
 data class Prompt(val prefix: String, val suffix: String)
 
+/**
+ * Only a follow-up ("and at night?", "uska side effect?") needs the last exchange in the
+ * prompt. Leaving it out otherwise saves reading 50 to 150 tokens on every command.
+ */
+object FollowUp {
+    private val words = listOf("it", "that", "this", "those", "them", "he", "she", "him", "her", "again", "also", "more", "and ",
+        "what about", "how about", "same", "instead", "why", "usko", "uska", "uski", "use ", "ise", "iska", "iski", "woh", "wo ", "ye ",
+        "yeh", "phir", "aur", "fir", "kyun", "kyon", "वो", "वह", "यह", "उसका", "उसकी", "इसका", "इसकी", "और", "फिर", "क्यों", "उसे", "इसे")
+
+    fun looksLike(text: String): Boolean {
+        val t = " " + text.lowercase().trim() + " "
+        val n = t.trim().split(Regex("\\s+")).size
+        return n <= 3 || words.any { w -> if (w.endsWith(" ")) t.contains(" $w") else Regex("(^|[^\\p{L}])" + Regex.escape(w) + "([^\\p{L}]|$)").containsMatchIn(t) }
+    }
+
+    fun keep(userText: String, history: List<Turn>): List<Turn> = if (history.isNotEmpty() && looksLike(userText)) history.takeLast(1) else emptyList()
+}
+
 /** One earlier exchange: what the person said and what Healix answered. */
 data class Turn(val user: String, val healix: String)
 
@@ -102,13 +120,19 @@ User: count my push-ups with the camera
 {"tool": "live_workout", "args": {"exercise": "push-ups"}}
 User: youtube par Hanuman Chalisa lagao
 {"tool": "app_search", "args": {"app": "YouTube", "query": "Hanuman Chalisa"}}
+User: papa ko whatsapp karo ki main 7 baje aaunga
+{"tool": "send_whatsapp", "args": {"name": "papa", "message": "main 7 baje aaunga"}}
+User: open instagram and show my messages
+{"tool": "phone_task", "args": {"app": "Instagram", "task": "show my messages"}}
+User: meri dhadkan check karo
+{"tool": "lab_test", "args": {"test": "heart_rate"}}
 User: tum kaun ho
 {"tool": "reply", "args": {"text": "मैं हीलिक्स हूँ। मैं दवाई की याद दिला सकती हूँ, परिवार को फ़ोन कर सकती हूँ और ऐप खोल सकती हूँ।"}}
 """.trim()
 
     fun forCommand(userText: String, f: ChatFormat = format, history: List<Turn> = emptyList()): Prompt = Prompt(
         prefix = f.systemStart + SYSTEM_PROMPT + f.systemEnd,
-        suffix = historyText(history, f) + f.userStart + userText.trim() + f.userEnd + f.assistantStart,
+        suffix = historyText(FollowUp.keep(userText, history), f) + f.userStart + userText.trim() + f.userEnd + f.assistantStart,
     )
 
     /** Earlier turns, written the way the model writes them, so follow-up questions make sense. */
@@ -128,7 +152,7 @@ User: tum kaun ho
             "No medicine names, no doses, no diagnosis."
         return Prompt(
             prefix = f.systemStart + SYSTEM_PROMPT + f.systemEnd,
-            suffix = historyText(history, f) + f.userStart + ask + f.userEnd + f.assistantStart,
+            suffix = historyText(FollowUp.keep(userText, history), f) + f.userStart + ask + f.userEnd + f.assistantStart,
         )
     }
 

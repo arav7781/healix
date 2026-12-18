@@ -9,13 +9,17 @@ import android.net.Uri
 import android.provider.Settings
 import com.sahayak.health.core.AppTask
 import com.sahayak.health.core.Lang
+import com.sahayak.health.core.PhoneGoal
 
 /**
- * Does a task in another app with that app's own search: YouTube, YouTube Music,
- * Spotify, Maps, Play Store, or the phone's browser. When the person has turned on
- * Healix's accessibility service and asked to play something on YouTube, the
- * service taps the first (non-sponsored) result once, within 15 seconds; it reacts
- * only to YouTube and YouTube Music, and never types or taps anywhere else.
+ * Does a task in another app and, when Healix's accessibility service is on, finishes
+ * it inside the app (HealixAccessibility). The fastest route wins:
+ *  - Spotify / YouTube Music "play": the app's own play-from-search intent plays straight away.
+ *  - Maps "directions": turn-by-turn navigation starts straight away.
+ *  - YouTube "play": its search opens, then the agent taps the first real video.
+ *  - WhatsApp: the chat opens with your approved message, then the agent taps Send.
+ *  - Anything else ("open Instagram and show my messages"): the app opens and the agent
+ *    works step by step, with the model choosing each tap.
  */
 object AppControl {
     const val YOUTUBE = "com.google.android.youtube"
@@ -23,6 +27,8 @@ object AppControl {
     const val SPOTIFY = "com.spotify.music"
     const val MAPS = "com.google.android.apps.maps"
     const val PLAY_STORE = "com.android.vending"
+    const val WHATSAPP = "com.whatsapp"
+    const val WHATSAPP_BIZ = "com.whatsapp.w4b"
 
     fun installed(context: Context, pkg: String): Boolean = try {
         context.packageManager.getPackageInfo(pkg, 0); true
@@ -41,46 +47,110 @@ object AppControl {
         } catch (_: ActivityNotFoundException) {}
     }
 
-    /** Runs [task]; returns what to say. */
-    fun run(context: Context, task: AppTask, hindi: Boolean): String {
+    /** App info, where Android 13+ hides "Allow restricted settings" for apps installed from a file. */
+    fun openAppInfo(context: Context) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {}
+    }
+
+    private fun agent(context: Context, goal: PhoneGoal, listener: HealixAccessibility.Listener?): Boolean =
+        tapperOn(context) && listener != null && (HealixAccessibility.start(goal, listener) || HealixAccessibility.instance == null)
+
+    /** Runs [task]; returns what to say now. Progress inside the app goes to [listener]. */
+    fun run(context: Context, task: AppTask, hindi: Boolean, listener: HealixAccessibility.Listener? = null): String {
         val q = task.query
-        val ok: Boolean
-        var tapping = false
+        val app = task.app.label
+        val needTapper = Lang.t(hindi, " To let me finish it inside the app, turn on Healix in Accessibility settings.",
+            " ऐप के अंदर काम पूरा करवाना हो तो Accessibility सेटिंग में Healix चालू कीजिए।")
         when (task.app) {
             AppTask.App.YOUTUBE -> {
-                ok = if (installed(context, YOUTUBE)) start(context, Intent(Intent.ACTION_SEARCH).setPackage(YOUTUBE).putExtra("query", q).putExtra(SearchManager.QUERY, q))
+                val inApp = installed(context, YOUTUBE)
+                val ok = if (inApp) start(context, Intent(Intent.ACTION_SEARCH).setPackage(YOUTUBE).putExtra("query", q).putExtra(SearchManager.QUERY, q))
                     else start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q))))
-                if (ok && task.play && installed(context, YOUTUBE) && tapperOn(context)) { HealixAccessibility.armFirstResult(YOUTUBE); tapping = true }
+                if (!ok) return cantOpen(app, hindi)
+                if (!task.play) return Lang.t(hindi, "Searching YouTube for \"$q\".", "यूट्यूब पर \"$q\" खोज रही हूँ।")
+                if (inApp && agent(context, PhoneGoal("YouTube", YOUTUBE, "play $q", PhoneGoal.Recipe.YT_PLAY, listOf(q), hindi = hindi), listener))
+                    return Lang.t(hindi, "Opening YouTube and playing \"$q\".", "यूट्यूब पर \"$q\" चला रही हूँ।")
+                return Lang.t(hindi, "Searching YouTube for \"$q\". Tap a video to play it.", "यूट्यूब पर \"$q\" खोज रही हूँ। चलाने के लिए वीडियो पर टैप कीजिए।") + needTapper
             }
-            AppTask.App.YT_MUSIC -> {
-                val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q)))
-                if (installed(context, YT_MUSIC)) i.setPackage(YT_MUSIC)
-                ok = start(context, i)
-                if (ok && task.play && installed(context, YT_MUSIC) && tapperOn(context)) { HealixAccessibility.armFirstResult(YT_MUSIC); tapping = true }
+            AppTask.App.YT_MUSIC, AppTask.App.SPOTIFY -> {
+                val pkg = if (task.app == AppTask.App.SPOTIFY) SPOTIFY else YT_MUSIC
+                if (!installed(context, pkg)) {
+                    if (task.app == AppTask.App.SPOTIFY) return Lang.t(hindi, "Spotify isn't installed on this phone.", "इस फ़ोन में स्पॉटिफ़ाई नहीं है।")
+                    return if (start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q)))))
+                        Lang.t(hindi, "Searching YouTube Music for \"$q\".", "यूट्यूब म्यूज़िक पर \"$q\" खोज रही हूँ।") else cantOpen(app, hindi)
+                }
+                if (task.play) {
+                    // The app's own "play from search" starts playback with no taps at all.
+                    val play = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage(pkg)
+                        .putExtra(SearchManager.QUERY, q).putExtra("android.intent.extra.focus", "vnd.android.cursor.item/*")
+                    if (start(context, play)) return Lang.t(hindi, "Playing \"$q\" in $app.", "$app में \"$q\" चला रही हूँ।")
+                }
+                val search = if (pkg == SPOTIFY) Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q))).setPackage(pkg)
+                    else Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(q))).setPackage(pkg)
+                if (!start(context, search)) return cantOpen(app, hindi)
+                if (!task.play) return Lang.t(hindi, "Searching $app for \"$q\".", "$app पर \"$q\" खोज रही हूँ।")
+                val recipe = if (pkg == SPOTIFY) PhoneGoal.Recipe.SPOTIFY_PLAY else PhoneGoal.Recipe.YTM_PLAY
+                if (agent(context, PhoneGoal(app, pkg, "play $q", recipe, listOf(q), hindi = hindi), listener))
+                    return Lang.t(hindi, "Opening $app and playing \"$q\".", "$app में \"$q\" चला रही हूँ।")
+                return Lang.t(hindi, "Searching $app for \"$q\". Tap a result to play it.", "$app पर \"$q\" खोज रही हूँ। चलाने के लिए टैप कीजिए।") + needTapper
             }
-            AppTask.App.SPOTIFY -> ok = if (installed(context, SPOTIFY)) start(context, Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(q))).setPackage(SPOTIFY))
-                else false
             AppTask.App.MAPS -> {
-                val i = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(q)))
+                val nav = task.play  // for Maps, "play" means "start directions"
+                val uri = if (nav) "google.navigation:q=" + Uri.encode(q) else "geo:0,0?q=" + Uri.encode(q)
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
                 if (installed(context, MAPS)) i.setPackage(MAPS)
-                ok = start(context, i)
+                if (!start(context, i)) return cantOpen(app, hindi)
+                return if (nav) Lang.t(hindi, "Starting directions to \"$q\" in Maps.", "मैप्स में \"$q\" का रास्ता शुरू कर रही हूँ।")
+                    else Lang.t(hindi, "Showing \"$q\" in Maps.", "मैप्स में \"$q\" दिखा रही हूँ।")
             }
-            AppTask.App.PLAY_STORE -> ok = start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(q) + "&c=apps")))
-            AppTask.App.WEB -> ok = start(context, Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) ||
-                start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))))
-        }
-        val app = task.app.label
-        if (!ok) return Lang.t(hindi, "I couldn't open $app on this phone.", "इस फ़ोन पर $app नहीं खुल पाया।")
-        return when {
-            task.app == AppTask.App.WEB -> Lang.t(hindi, "Searching the web for \"$q\" in your browser.", "आपके ब्राउज़र में \"$q\" खोज रही हूँ।")
-            task.app == AppTask.App.MAPS -> Lang.t(hindi, "Opening Maps for \"$q\".", "\"$q\" के लिए मैप्स खोल रही हूँ।")
-            tapping -> Lang.t(hindi, "Searching $app for \"$q\" and playing the first result.", "$app पर \"$q\" खोजकर पहला वीडियो चला रही हूँ।")
-            task.play && (task.app == AppTask.App.YOUTUBE || task.app == AppTask.App.YT_MUSIC) ->
-                Lang.t(hindi, "Searching $app for \"$q\". Tap a result to play it. To let me tap it for you, turn on Healix in Accessibility settings.",
-                    "$app पर \"$q\" खोज रही हूँ। चलाने के लिए किसी नतीजे पर टैप कीजिए। मुझसे टैप करवाना हो तो Accessibility सेटिंग में Healix चालू कीजिए।")
-            else -> Lang.t(hindi, "Searching $app for \"$q\".", "$app पर \"$q\" खोज रही हूँ।")
+            AppTask.App.PLAY_STORE -> return if (start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=" + Uri.encode(q) + "&c=apps"))))
+                Lang.t(hindi, "Searching the Play Store for \"$q\". Installing is your step.", "प्ले स्टोर पर \"$q\" खोज रही हूँ। इंस्टॉल आप ख़ुद करें।") else cantOpen(app, hindi)
+            AppTask.App.WEB -> return if (start(context, Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)) ||
+                start(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q)))))
+                Lang.t(hindi, "Searching the web for \"$q\" in your browser.", "आपके ब्राउज़र में \"$q\" खोज रही हूँ।") else cantOpen(app, hindi)
         }
     }
+
+    /**
+     * Opens a WhatsApp chat with [message] filled in. The person already said yes in
+     * Healix, so with the accessibility service on the agent taps Send; otherwise they do.
+     */
+    fun whatsApp(context: Context, phone: String?, name: String, message: String, hindi: Boolean,
+                 listener: HealixAccessibility.Listener?): String {
+        val pkg = when {
+            installed(context, WHATSAPP) -> WHATSAPP
+            installed(context, WHATSAPP_BIZ) -> WHATSAPP_BIZ
+            else -> return Lang.t(hindi, "WhatsApp isn't installed on this phone.", "इस फ़ोन में व्हाट्सऐप नहीं है।")
+        }
+        val digits = phone?.filter { it.isDigit() }.orEmpty().let { if (it.length == 10) "91$it" else it.trimStart('0') }
+        val i = if (digits.length >= 10)
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits&text=" + Uri.encode(message))).setPackage(pkg)
+        else Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message).setPackage(pkg)
+        if (!start(context, i)) return cantOpen("WhatsApp", hindi)
+        if (digits.length < 10) return Lang.t(hindi, "Pick $name in WhatsApp; your message is ready to send.",
+            "व्हाट्सऐप में $name को चुनिए; आपका संदेश तैयार है।")
+        val goal = PhoneGoal("WhatsApp", pkg, "send the message to $name", PhoneGoal.Recipe.WA_SEND, listOf(message), sendConfirmed = true, hindi = hindi)
+        if (agent(context, goal, listener)) return Lang.t(hindi, "Sending your message to $name on WhatsApp.", "व्हाट्सऐप पर $name को संदेश भेज रही हूँ।")
+        return Lang.t(hindi, "Your message to $name is ready in WhatsApp. Tap Send.", "$name के लिए संदेश व्हाट्सऐप में तैयार है। भेजें दबाइए।")
+    }
+
+    /** Opens [pkg] and lets the agent work on [task] inside it. */
+    fun phoneTask(context: Context, pkg: String, label: String, task: String, userText: String, hindi: Boolean,
+                  listener: HealixAccessibility.Listener?): String {
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: return cantOpen(label, hindi)
+        if (!start(context, launch)) return cantOpen(label, hindi)
+        if (task.isBlank()) return Lang.t(hindi, "Opening $label.", "$label खोल रही हूँ।")
+        val goal = PhoneGoal(label, pkg, task, PhoneGoal.Recipe.GENERIC, listOf(task, userText), hindi = hindi)
+        if (agent(context, goal, listener)) return Lang.t(hindi, "Opening $label and working on it.", "$label खोलकर काम कर रही हूँ।")
+        return Lang.t(hindi, "Opening $label.", "$label खोल रही हूँ।") + Lang.t(hindi,
+            " To let me finish it inside the app, turn on Healix in Accessibility settings.",
+            " ऐप के अंदर काम पूरा करवाना हो तो Accessibility सेटिंग में Healix चालू कीजिए।")
+    }
+
+    private fun cantOpen(app: String, hindi: Boolean) = Lang.t(hindi, "I couldn't open $app on this phone.", "इस फ़ोन पर $app नहीं खुल पाया।")
 
     private fun start(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true

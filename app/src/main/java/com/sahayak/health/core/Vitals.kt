@@ -412,6 +412,19 @@ object LabIntent {
 
     private fun has(t: String, words: List<String>) = words.any { t.contains(it) }
 
+    /** The lab_test tool's argument, with the person's own words as a fallback. */
+    fun fromArg(arg: String, userText: String): Kind {
+        val a = arg.lowercase()
+        return when {
+            "face" in a -> Kind.FACE_PULSE
+            "heart" in a || "pulse" in a -> Kind.FINGER_PULSE
+            "breath" in a -> Kind.BREATHING
+            "stand" in a || "leg" in a -> Kind.SIT_TO_STAND
+            "vision" in a || "eye" in a -> Kind.NEAR_VISION
+            else -> match(userText) ?: Kind.MENU
+        }
+    }
+
     fun match(text: String): Kind? {
         val t = text.lowercase()
         val pulse = listOf("heart rate", "heartrate", "pulse", "heart beat", "heartbeat", "dhadkan", "धड़कन", "धडकन", "नब्ज़", "नब्ज", "nabz", "nabj", "पल्स", "bpm")

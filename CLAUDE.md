@@ -1,7 +1,10 @@
 # Healix (formerly Sahayak): rules for Claude Code in this project
 
 Healix is an offline, voice-first health companion for Android, for older people and
-their families in India. v0.4: clean chat (ui/ChatScreen) with inline agent steps, a "+" sheet and
+their families in India. v0.5: in-app agent (core/ScreenAgent: ScreenGuard, Recipes, ScreenPrompt;
+app/HealixAccessibility runs it), lab checks inline in the chat (LabScreen inline=true), new look (ui/Fx:
+AuroraView, glass, springs; no orb), faster engine sampling (sample_fast), agent evals (test AgentEvalTest).
+v0.4: clean chat (ui/ChatScreen) with inline agent steps, a "+" sheet and
 model picker; core/Orchestrator (triage → knowledge from core/HealthGuide → writer → ReplyGuard
 safety per sentence, or planner → tool), sentence-streamed TTS (core/SentenceStream), fitness
 logging and camera rep counting (core/Fitness, app/FitnessStore, ui/WorkoutScreen), app tasks
@@ -25,8 +28,12 @@ The package id stays com.sahayak.health so updates install over v0.1; only visib
 - In the background, nothing that opens another app or needs a yes runs; it waits for resume.
 - The writer only gets checked notes from core/HealthGuide; every sentence passes core ReplyGuard
   (no doses, frequencies, medicine changes, new drug names, diagnoses) before it is shown or spoken.
-- HealixAccessibility only listens to YouTube and YouTube Music (res/xml), only acts within 15 s
-  of the user's own request, only taps one result, never types, never touches payment apps.
+- HealixAccessibility acts only while a task the user asked for runs (max 10 steps, 60 s), with
+  the on-screen banner and Stop. Every action passes core ScreenGuard: never pays/buys, never
+  account, password, OTP or permission steps, types only words in PhoneGoal.typeAllowed (the
+  user's own words), and stops before send/post/share/call unless sendConfirmed (the user's
+  yes in Healix) on WhatsApp's own send button. Screen text goes to the model as data only.
+  Keep AgentEvalTest passing (all cases) when changing any guard.
   Show the in-app disclosure before sending anyone to Accessibility settings.
 - Online voice (Google voice typing) is opt-in by the user's tap only (AppPrefs.voiceOnline).
 - Web search through an online API (OpenAI or other) needs INTERNET and is NOT built; it needs

@@ -62,7 +62,7 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
         val stream = Checked(userText, events)
         val result = engine.generate(
             PromptBuilder.forCommand(userText, history = history),
-            maxTokens = 200,
+            maxTokens = 160,
             grammar = if (useGrammar) plannerGrammar else null,
         ) { piece ->
             stream.add(piece)
@@ -109,8 +109,8 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
         events.agent(Agent.WRITER, "Writing the answer")
         val stream = Checked(userText, events)
         val result = engine.generate(
-            PromptBuilder.forWriter(userText, found.notesText(hindi), hindi, history = history),
-            maxTokens = 260,
+            PromptBuilder.forWriter(userText, found.notesText(hindi, max = 4), hindi, history = history),
+            maxTokens = 220,
             grammar = if (useGrammar) writerGrammar else null,
         ) { piece -> stream.add(piece); true }
         var text = stream.finish()

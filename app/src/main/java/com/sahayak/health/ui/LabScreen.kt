@@ -51,6 +51,8 @@ class LabScreen(
     private val onBusy: (Boolean, String) -> Unit,
     /** Hands a question about a result back to the assistant. */
     private val onAsk: (String) -> Unit,
+    /** True: runs inside a card in the chat (no top bar, no page of its own). */
+    private val inline: Boolean = false,
 ) {
     private val main = Handler(Looper.getMainLooper())
     val view = FrameLayout(activity)
@@ -64,6 +66,41 @@ class LabScreen(
     private fun t(en: String, hi: String) = if (hindi) hi else en
 
     init {
+        if (inline) buildInline() else buildPage()
+    }
+
+    private fun buildInline() {
+        val col = LinearLayout(activity)
+        col.orientation = LinearLayout.VERTICAL
+        val head = LinearLayout(activity)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.setGravity(Gravity.CENTER_VERTICAL)
+        val badge = TextView(activity)
+        badge.text = "🩺"
+        badge.textSize = 18f
+        badge.gravity = Gravity.CENTER
+        badge.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFE0E7FF.toInt(), 0xFFCCFBF1.toInt()))
+            .apply { setShape(GradientDrawable.OVAL) }
+        head.addView(badge, LinearLayout.LayoutParams(dp(36), dp(36)))
+        titleView.textSize = 17f
+        titleView.setTextColor(0xFF0F1222.toInt())
+        titleView.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        titleView.setPadding(dp(10), 0, 0, 0)
+        head.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val close = TextView(activity)
+        close.text = "✕"
+        close.textSize = 16f
+        close.setTextColor(0xFF6B7080.toInt())
+        close.gravity = Gravity.CENTER
+        close.contentDescription = "Close the health check"
+        close.setOnClickListener { stop(); onClose() }
+        head.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+        col.addView(head)
+        col.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        view.addView(col)
+    }
+
+    private fun buildPage() {
         view.setBackgroundColor(0xFFFFF8F0.toInt())
         view.isClickable = true
         val col = LinearLayout(activity)
@@ -111,6 +148,9 @@ class LabScreen(
         showMenu()
         return true
     }
+
+    /** True while a check is reading the sensors. */
+    val isRunning: Boolean get() = stopRun != null
 
     fun onPause() {
         if (stopRun != null) {

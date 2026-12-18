@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -338,21 +339,59 @@ void cmd_load(int n_ctx, int n_threads, const std::string & path) {
     out_line(info);
 }
 
+
+// Greedy sampling with the grammar checked lazily. The model's vocabulary is large
+// (about 250k tokens for Qwen3.5), and asking the grammar about every token on every
+// step costs more than running the model. So: take the best token, ask the grammar
+// about that one only; if it is not allowed, ask about the 64 best; only if none of
+// those fit, ask about the whole vocabulary. Same answer as checking everything first.
+llama_token sample_fast(llama_sampler * grammar) {
+    const float * logits = llama_get_logits_ith(S.ctx, -1);
+    const int n_vocab = llama_vocab_n_tokens(S.vocab);
+    int best = 0;
+    for (int i = 1; i < n_vocab; i++) if (logits[i] > logits[best]) best = i;
+    if (!grammar) return best;
+    llama_token_data one = { best, logits[best], 0.0f };
+    llama_token_data_array arr = { &one, 1, -1, false };
+    llama_sampler_apply(grammar, &arr);
+    llama_token id = -1;
+    if (one.logit != -INFINITY) id = best;
+    if (id < 0) {
+        static std::vector<llama_token_data> cand;
+        cand.resize((size_t) n_vocab);
+        for (int i = 0; i < n_vocab; i++) cand[i] = { i, logits[i], 0.0f };
+        const size_t k = std::min<size_t>(64, cand.size());
+        std::partial_sort(cand.begin(), cand.begin() + k, cand.end(),
+                          [](const llama_token_data & a, const llama_token_data & b) { return a.logit > b.logit; });
+        for (int pass = 0; pass < 2 && id < 0; pass++) {
+            const size_t n = pass == 0 ? k : cand.size();
+            if (pass == 1) for (size_t i = 0; i < cand.size(); i++) cand[i] = { (llama_token) i, logits[i], 0.0f };
+            llama_token_data_array a = { cand.data(), n, -1, false };
+            llama_sampler_apply(grammar, &a);
+            float bl = -INFINITY;
+            for (size_t i = 0; i < n; i++) if (cand[i].logit > bl) { bl = cand[i].logit; id = cand[i].id; }
+            if (bl == -INFINITY) id = -1;
+        }
+        // Nothing fits (should not happen): end the answer; the app's parser reports it.
+        if (id < 0) return llama_vocab_eos(S.vocab);
+    }
+    llama_sampler_accept(grammar, id);
+    return id;
+}
+
 void cmd_generate(int max_tokens, bool use_cache, const std::string & prefix, const std::string & suffix,
                   const std::string & grammar) {
     double st[7] = {0};
     const int64_t t_start = now_us();
     if (!S.ctx || suffix.empty()) { st[0] = STATUS_ERR_ARGS; send_result(st); return; }
 
-    llama_sampler * smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    llama_sampler * smpl = nullptr;   // the grammar, if any; sampling itself is greedy
     if (!grammar.empty()) {
-        llama_sampler * g = llama_sampler_init_grammar(S.vocab, grammar.c_str(), "root");
-        if (!g) { llama_sampler_free(smpl); st[0] = STATUS_ERR_GRAMMAR; send_result(st); return; }
-        llama_sampler_chain_add(smpl, g);
+        smpl = llama_sampler_init_grammar(S.vocab, grammar.c_str(), "root");
+        if (!smpl) { st[0] = STATUS_ERR_GRAMMAR; send_result(st); return; }
     }
-    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
 
-    auto fail = [&](int code) { llama_sampler_free(smpl); st[0] = code; send_result(st); };
+    auto fail = [&](int code) { if (smpl) llama_sampler_free(smpl); st[0] = code; send_result(st); };
 
     llama_memory_t mem = llama_get_memory(S.ctx);
     std::vector<llama_token> prefix_tokens, suffix_tokens;
@@ -409,7 +448,7 @@ void cmd_generate(int max_tokens, bool use_cache, const std::string & prefix, co
         if (in.line_ready()) {
             if (!in.read_line(line) || line == "STOP") { status = STATUS_STOPPED; break; }
         }
-        const llama_token id = llama_sampler_sample(smpl, S.ctx, -1);
+        const llama_token id = sample_fast(smpl);
         if (n_gen == 0) st[6] = (double) (now_us() - t_start) / 1000.0;
         if (llama_vocab_is_eog(S.vocab, id)) { status = STATUS_DONE; break; }
         n_gen++;
@@ -432,7 +471,7 @@ void cmd_generate(int max_tokens, bool use_cache, const std::string & prefix, co
     st[0] = status;
     st[4] = n_gen;
     st[5] = (double) (now_us() - t_prompt_end) / 1000.0;
-    llama_sampler_free(smpl);
+    if (smpl) llama_sampler_free(smpl);
     send_result(st);
 }
 

@@ -20,7 +20,8 @@ sealed class GateDecision {
 object SafetyPolicy {
     /** Skills the model is allowed to use in Phase 1. */
     val allowList = setOf(Tools.SET_MEDICINE_REMINDER, Tools.CALL_CONTACT, Tools.OPEN_APP, Tools.REPLY, Tools.EMERGENCY_HELP,
-        Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.ACTIVITY_SUMMARY, Tools.LIVE_WORKOUT, Tools.APP_SEARCH, Tools.WEB_SEARCH)
+        Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.ACTIVITY_SUMMARY, Tools.LIVE_WORKOUT, Tools.APP_SEARCH, Tools.WEB_SEARCH,
+        Tools.SEND_WHATSAPP, Tools.PHONE_TASK, Tools.LAB_TEST)
 
     /** Words that mean money is involved. Payments are never allowed. */
     private val paymentWords = listOf(
@@ -48,6 +49,20 @@ object SafetyPolicy {
                 if (call.tool == Tools.APP_SEARCH && paymentWords.any { app.contains(it) }) {
                     GateDecision.Block("I don't search or tap in payment or banking apps.")
                 } else GateDecision.Allow(call)
+            }
+            // Sensor checks only read the phone's own sensors, and each one has its own Start button.
+            Tools.LAB_TEST -> GateDecision.Allow(call)
+            // Working inside another app: never a payment or banking app; each step is checked again on the screen.
+            Tools.PHONE_TASK -> {
+                val text = (call.arg("app") + " " + call.arg("task")).lowercase()
+                if (paymentWords.any { text.contains(it) }) GateDecision.Block("I don't work in payment or banking apps.")
+                else GateDecision.Allow(call)
+            }
+            // A message reaches another person: always the user's yes first, never about money.
+            Tools.SEND_WHATSAPP -> {
+                val text = call.arg("message").lowercase()
+                if (paymentWords.any { text.contains(it) }) GateDecision.Block("I don't send messages about money or payments.")
+                else GateDecision.Confirm(call, "Send \"${call.arg("message")}\" to ${call.arg("name")} on WhatsApp?")
             }
             Tools.CALL_CONTACT -> GateDecision.Confirm(call, "Call ${call.arg("name")}?")
             Tools.SET_MEDICINE_REMINDER -> GateDecision.Confirm(

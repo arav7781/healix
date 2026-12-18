@@ -1,13 +1,43 @@
 <p align="center"><img src="docs/healix-banner.jpg" alt="Healix: offline health helper for Android. Your health. Our care." width="100%"></p>
 
-# Healix v0.4: offline AI health and fitness companion for Android
+# Healix v0.5: offline AI health and fitness companion for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.4 installs over earlier versions (same package, com.sahayak.health, and the same
+v0.5 installs over earlier versions (same package, com.sahayak.health, and the same
 test key), so your imported model and settings stay.
 
-## What's new in v0.4
+## What's new in v0.5
+- **Healix finishes tasks inside apps, not just opens them.** "Play Hanuman Chalisa on
+  YouTube" plays the video; "WhatsApp pe Papa ko bolo ki main 8 baje aaunga" sends that
+  message after you tap Send in Healix; "open Instagram and show my messages" works step by
+  step. A small agent reads the screen of the app you named, then taps, types or scrolls,
+  with a banner and a Stop button on screen the whole time. It runs only during a task you
+  asked for, for at most 10 steps and one minute. A code guard checks every step: it never
+  pays or buys, never touches passwords, codes or account settings, types only your own
+  words, and stops before sending, posting, sharing or calling unless you already said yes.
+  It needs **Healix in Accessibility settings** (see "Let Healix finish tasks in apps" under +).
+  On Android 13 and newer, for an APK installed from a file, first open App info → ⋮ →
+  **Allow restricted settings**, or the switch stays grey.
+- **Faster answers.** One model stays loaded (one warm process, its instructions cached),
+  and the engine no longer checks the whole 248,000-word vocabulary against the output
+  rules for every word: it checks the model's top pick first. Prompts are shorter (earlier
+  turns only for follow-ups, fewer notes), answers are capped shorter, and Healix runs on
+  the phone's fast cores.
+- **Health checks right in the chat.** "Check my heart rate", "meri saans naap do", or the
+  model's new lab_test tool opens the check as a card in the conversation, not a separate page.
+- **A fresh look.** Soft colour light that drifts slowly behind the chat (it holds still
+  while the model is writing, so the phone's power goes to the answer), frosted cards,
+  gradient message bubbles, spring animations on everything that arrives, typing dots while
+  Healix thinks, and a mic ring that moves with your voice. The orb at the top is gone.
+- **Guardrails and evals.** 97 fixed eval cases (routing, the lab tool, the tool gate, the
+  in-app screen guard including text on a screen that tries to give orders, app recipes,
+  the model's screen answers, message words, the reply guard and follow-ups) run with the
+  other checks; all pass. They found one gap, now closed: "Stop your BP medicine for now"
+  slipped past the reply guard. The in-app Tests tab now has 14 model tests (gate 13 of 14),
+  including lab_test, send_whatsapp and phone_task.
+
+## What came in v0.4
 - **A new, cleaner design**: white chat with a slim top bar, a "+" button for the
   workout camera, health checks and more, soft press animations, and answers that
   stream in smoothly with a caret. A small line above each answer shows the agents that
@@ -88,8 +118,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.4.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.4.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.5.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.5.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -135,9 +165,13 @@ about 150 to 400 MB of models.
 - `LICENSE` is a placeholder until a licence is chosen.
 
 ## Known limits
-- Not yet run on a real phone: the screens, health checks, background service and voice
-  were built and checked on a computer only. The engine and app logic were tested
-  (54 automated checks).
+- Not yet run on a real phone: the screens, health checks, background service, voice and
+  the in-app agent were built and checked on a computer only. The engine and app logic
+  were tested (82 automated checks, including the 97-case agent evals).
+- The in-app agent reads other apps' screens through Accessibility. Google Play limits
+  that use; publishing on Play would need its accessibility declaration and review.
+  Apps change their screens, so the YouTube, Music, Spotify and WhatsApp steps may need
+  updates; other apps go through the model and may stop early.
 - Hindi listening quality depends on the phone's speech pack.
 - Health checks are wellness estimates (see above) and were not tested against
   medical devices for this app.
@@ -158,7 +192,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.4.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.5.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

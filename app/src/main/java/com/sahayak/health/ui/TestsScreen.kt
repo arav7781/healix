@@ -8,7 +8,7 @@ import com.sahayak.health.core.PromptBuilder
 import com.sahayak.health.core.ToolTestOutcome
 import com.sahayak.health.core.ToolTests
 
-/** The plan's Phase 1 gate: 9 of 10 spoken-style commands give the right tool call. */
+/** The agent gate: 13 of 14 spoken-style commands give the right tool call. */
 class TestsScreen(private val activity: Activity) : Screen {
     private val page = Column.page(activity)
     override val view: View = page.first
@@ -29,7 +29,7 @@ class TestsScreen(private val activity: Activity) : Screen {
         val opts = col.card()
         opts.muted("JSON grammar (keeps the model's answer in the right shape). Turn it off to see the raw model.")
         opts.choices(listOf("Grammar on" to true, "Grammar off" to false), useGrammar) { useGrammar = it }
-        val b = opts.button(if (running) "Running… ${outcomes.size}/${ToolTests.cases.size}" else "Run the 10 tests") { runAll() }
+        val b = opts.button(if (running) "Running… ${outcomes.size}/${ToolTests.cases.size}" else "Run the ${ToolTests.cases.size} tests") { runAll() }
         b.isEnabled = !running && EngineHolder.engine != null && !EngineHolder.busy
         if (EngineHolder.engine == null) opts.muted("Load a model first (it loads by itself once a model file is in place).")
         if (error.isNotEmpty()) opts.text("⚠️ $error", color = Ui.DANGER)

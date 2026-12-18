@@ -79,7 +79,7 @@ class CoreTest {
         assertTrue(ToolTests.evaluate(case, "{\"tool\":\"set_medicine_reminder\",\"args\":{\"medicine\":\"metformin\",\"time\":\"08:00\"}}").passed)
         assertFalse(ToolTests.evaluate(case, "{\"tool\":\"set_medicine_reminder\",\"args\":{\"medicine\":\"metformin\",\"time\":\"20:00\"}}").passed)
         assertFalse(ToolTests.evaluate(case, "{\"tool\":\"open_app\",\"args\":{\"app\":\"metformin\"}}").passed)
-        assertEquals(10, ToolTests.cases.size)
+        assertEquals(14, ToolTests.cases.size)
     }
 
     @Test fun promptSplitsAtATurnBoundary() {

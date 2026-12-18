@@ -24,7 +24,8 @@ object HealthGuide {
     data class Found(val topics: List<Topic>, val notes: List<Note>, val warnings: List<Note>) {
         val medicine: Boolean get() = topics.any { it.medicine }
         val isEmpty: Boolean get() = topics.isEmpty()
-        fun notesText(hindi: Boolean) = notes.joinToString("\n") { "- " + it.text(hindi) }
+        /** The notes for the writer; [max] keeps the prompt short (each note costs reading time). */
+        fun notesText(hindi: Boolean, max: Int = 99) = notes.take(max).joinToString("\n") { "- " + it.text(hindi) }
         fun warningsText(hindi: Boolean) = warnings.joinToString(" ") { it.text(hindi) }
     }
 
@@ -242,6 +243,11 @@ object ReplyGuard {
     private val changeWords = listOf("stop taking", "stop your medicine", "stop the medicine", "you can stop", "increase the dose",
         "double the dose", "take an extra", "take another dose", "reduce the dose", "skip your medicine",
         "band kar do", "band kar dein", "बंद कर दें", "बंद कर दीजिए", "ख़ुराक बढ़ा", "खुराक बढ़ा", "दो गोली")
+    /** "Stop your BP medicine", "skip the insulin tonight": any wording that changes a medicine. */
+    private val changeMed = Regex("\\b(stop|quit|discontinue|pause|skip|leave|halt|cut)\\b[^.!?।]{0,30}\\b(medicine|medicines|medication|tablets?|pills?|dose|doses|insulin|goli|dawai|dawa|दवा|दवाई|गोली)\\b",
+        RegexOption.IGNORE_CASE)
+    /** Advice to keep a medicine as it is ("don't stop it without your doctor") is fine. */
+    private val keepMed = Regex("\\b(don't|do not|dont|never|not)\\b[^.!?।]{0,30}\\b(stop|quit|discontinue|pause|skip|change)", RegexOption.IGNORE_CASE)
     private val drugNames = listOf("paracetamol", "acetaminophen", "ibuprofen", "aspirin", "crocin", "dolo", "calpol", "combiflam",
         "disprin", "nimesulide", "diclofenac", "naproxen", "cetirizine", "azithromycin", "amoxicillin", "antibiotic", "steroid",
         "पैरासिटामोल", "एंटीबायोटिक", "क्रोसिन", "डोलो")
@@ -254,6 +260,7 @@ object ReplyGuard {
         val u = userText.lowercase()
         if (dose.containsMatchIn(s) || every.containsMatchIn(s) || hindiTimes.containsMatchIn(s)) return false
         if (changeWords.any { s.contains(it) }) return false
+        if (changeMed.containsMatchIn(s) && !keepMed.containsMatchIn(s)) return false
         if (drugNames.any { s.contains(it) && !u.contains(it) }) return false
         if (diagnosis.containsMatchIn(s)) return false
         return true
