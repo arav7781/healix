@@ -12,8 +12,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/build"
 JARS="${SAHAYAK_JARS:-$HOME/.cache/sahayak-build-jars}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=3
-VERSION_NAME=0.3.0
+VERSION_CODE=4
+VERSION_NAME=0.4.0
 MODEL="${SAHAYAK_MODEL:-}"
 PKG=com.sahayak.health
 
@@ -86,7 +86,8 @@ if [ -n "$MODEL" ]; then
   (cd "$B/apk" && aapt add -0 so "$B/unsigned.apk" lib/arm64-v8a/libsahayak_model.so >/dev/null)
   rm -f "$B/apk/lib/arm64-v8a/libsahayak_model.so"
 fi
-zipalign -f -p 4 "$B/unsigned.apk" "$B/aligned.apk"
+python3 "$HERE/tools/repack_zip.py" "$B/unsigned.apk" "$B/repacked.apk"
+zipalign -f -p 4 "$B/repacked.apk" "$B/aligned.apk"
 
 echo "6/6 Signing with a debug key"
 KS="${SAHAYAK_KEYSTORE:-$HERE/debug.keystore}"

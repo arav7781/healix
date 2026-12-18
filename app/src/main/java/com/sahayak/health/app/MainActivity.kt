@@ -18,6 +18,7 @@ import com.sahayak.health.ui.SetupScreen
 import com.sahayak.health.ui.SpeedScreen
 import com.sahayak.health.ui.TestsScreen
 import com.sahayak.health.ui.Ui
+import com.sahayak.health.ui.WorkoutScreen
 
 /**
  * Two levels: the assistant (orb and conversation) is the home screen; the
@@ -27,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var chat: ChatScreen
     private lateinit var lab: LabScreen
     private var inLab = false
+    private lateinit var workout: WorkoutScreen
+    private var inWorkout = false
     private lateinit var setup: SetupScreen
     private lateinit var tabs: List<Pair<String, Screen>>
     private val frame by lazy { FrameLayout(this) }
@@ -42,13 +45,19 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFF061436.toInt()
-        window.navigationBarColor = 0xFFFFF8F0.toInt()
+        // A light, clean look: white bars with dark icons.
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (android.os.Build.VERSION.SDK_INT >= 26) 0x10 else 0)   // SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         ModelFiles.dir(this)
         Background.init(this)
         Background.visible = true
 
-        chat = ChatScreen(this, { openSettings(0) }, { kind, hindi -> openLab(kind, hindi) })
+        chat = ChatScreen(this, { openSettings(0) }, { kind, hindi -> openLab(kind, hindi) }, { ex, hindi -> openWorkout(ex, hindi) })
+        workout = WorkoutScreen(this, { closeWorkout() }, { text, hindi -> if (AppPrefs.speak(this)) chat.voice.speak(text, hindi) },
+            { e, hindi -> chat.workoutSaved(e, hindi) })
         lab = LabScreen(this, { closeLab() }, { busy, line -> chat.labBusy(busy, line) }, { q -> chat.ask(q) })
         setup = SetupScreen(this) { chat.voice.describe }
         tabs = listOf("Setup" to setup, "Speed" to SpeedScreen(this), "Tests" to TestsScreen(this))
@@ -59,6 +68,8 @@ class MainActivity : Activity() {
         settingsView.visibility = View.GONE
         frame.addView(lab.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         lab.view.visibility = View.GONE
+        frame.addView(workout.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        workout.view.visibility = View.GONE
         setContentView(frame)
 
         EngineHolder.addListener(listener)
@@ -81,7 +92,7 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setGravity(Gravity.CENTER_VERTICAL)
-        bar.setBackgroundColor(0xFF061436.toInt())
+        bar.setBackgroundColor(0xFF16181A.toInt())
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6))
         val back = TextView(this)
         back.text = "←"
@@ -126,6 +137,32 @@ class MainActivity : Activity() {
         lab.view.animate().translationY(0f).setInterpolator(Ui.decelerate(2f)).setDuration(300).start()
     }
 
+    private fun openWorkout(exercise: String, hindi: Boolean) {
+        if (inLab) closeLab()
+        workout.hindi = hindi
+        inWorkout = true
+        workout.view.visibility = View.VISIBLE
+        workout.view.alpha = 0f
+        workout.view.scaleX = 0.96f; workout.view.scaleY = 0.96f
+        workout.view.animate().alpha(1f).scaleX(1f).scaleY(1f).setInterpolator(Ui.decelerate(2f)).setDuration(280).start()
+        window.statusBarColor = 0xFF07090C.toInt()
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
+        workout.open(exercise)
+    }
+
+    private fun closeWorkout() {
+        if (!inWorkout) return
+        inWorkout = false
+        workout.stop()
+        window.statusBarColor = Color.WHITE
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (android.os.Build.VERSION.SDK_INT >= 26) 0x10 else 0)
+        workout.view.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(200)
+            .withEndAction { workout.view.visibility = View.GONE }.start()
+    }
+
     private fun closeLab() {
         if (!inLab) return
         inLab = false
@@ -163,6 +200,8 @@ class MainActivity : Activity() {
     @Deprecated("Plain Activity API, fine for this app")
     override fun onBackPressed() {
         when {
+            inWorkout -> closeWorkout()
+            chat.onBack() -> {}
             inLab -> lab.back()
             inSettings -> closeSettings()
             else -> super.onBackPressed()
@@ -181,12 +220,14 @@ class MainActivity : Activity() {
         Background.visible = false
         chat.onPause()
         if (inLab) lab.onPause()
+        if (inWorkout) closeWorkout()
         super.onPause()
     }
 
     override fun onDestroy() {
         EngineHolder.removeListener(listener)
         lab.stop()
+        workout.stop()
         chat.onDestroy()
         super.onDestroy()
     }
@@ -194,6 +235,7 @@ class MainActivity : Activity() {
     @Deprecated("Plain Activity API, fine for this app")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ChatScreen.REQUEST_SYSTEM_VOICE) { if (resultCode == RESULT_OK) chat.onSystemVoiceResult(data); return }
         val uri = data?.data
         if (requestCode == SetupScreen.REQUEST_IMPORT && resultCode == RESULT_OK && uri != null) {
             openSettings(0)
@@ -207,6 +249,8 @@ class MainActivity : Activity() {
             ChatScreen.REQUEST_CONTACTS -> chat.onContactsPermission(ChatScreen.granted(grantResults))
             ChatScreen.REQUEST_MIC -> chat.onMicPermission(ChatScreen.granted(grantResults))
             LabScreen.REQUEST_CAMERA -> lab.onCameraPermission(ChatScreen.granted(grantResults))
+            WorkoutScreen.REQUEST_CAMERA -> workout.onCameraPermission(ChatScreen.granted(grantResults))
+            ChatScreen.REQUEST_STEPS -> chat.onStepsPermission(ChatScreen.granted(grantResults))
         }
     }
 }

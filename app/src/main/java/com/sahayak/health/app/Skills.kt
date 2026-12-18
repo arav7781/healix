@@ -8,7 +8,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import com.sahayak.health.core.ActivityQuestion
+import com.sahayak.health.core.AppTask
+import com.sahayak.health.core.AppTasks
 import com.sahayak.health.core.ContactMatcher
+import com.sahayak.health.core.Exercises
+import com.sahayak.health.core.WorkoutParser
 import com.sahayak.health.core.GateDecision
 import com.sahayak.health.core.Lang
 import com.sahayak.health.core.SymptomCare
@@ -50,6 +55,12 @@ sealed class Prepared {
 
     /** Show the emergency card (the user still presses call). */
     object ShowEmergency : Prepared()
+
+    /** Open the live workout camera, counting [exercise]. */
+    data class OpenWorkout(val exercise: String) : Prepared()
+
+    /** Something done in Healix itself, with a short card to show ([lines] under [title]). */
+    data class Done(val icon: String, val title: String, val lines: List<String>, val say: String) : Prepared()
 }
 
 /**
@@ -78,7 +89,59 @@ class Skills(private val context: Context) {
         Tools.OPEN_APP -> prepareOpenApp(call.arg("app"), hindi)
         Tools.SET_MEDICINE_REMINDER -> prepareReminder(call.arg("medicine"), call.arg("time"), userText, hindi)
         Tools.CALL_CONTACT -> prepareContactCall(call.arg("name"), hindi)
+        Tools.LOG_WORKOUT -> logWorkout(call.arg("exercise"), call.arg("amount"), userText, hindi)
+        Tools.ACTIVITY_SUMMARY -> activity(if (call.arg("period").lowercase().contains("week")) ActivityQuestion.Period.WEEK
+            else ActivityQuestion.match(userText) ?: ActivityQuestion.Period.TODAY, hindi)
+        Tools.LIVE_WORKOUT -> Prepared.OpenWorkout(Exercises.find(call.arg("exercise")) ?: Exercises.find(userText) ?: "squats")
+        Tools.APP_SEARCH -> appTask(AppTasks.match(userText) ?: appFromArgs(call.arg("app"), call.arg("query"), userText), hindi)
+        Tools.WEB_SEARCH -> appTask(AppTask(AppTask.App.WEB, call.arg("query").ifBlank { userText }, false), hindi)
         else -> Prepared.Failed(Lang.t(hindi, "I can't do that yet.", "यह मैं अभी नहीं कर सकती।"))
+    }
+
+    // --- fitness -----------------------------------------------------------------
+
+    fun logWorkout(exercise: String, amount: String, userText: String, hindi: Boolean): Prepared {
+        val now = System.currentTimeMillis()
+        val e = WorkoutParser.parse(userText, now) ?: WorkoutParser.parse("$amount $exercise", now)
+            ?: return Prepared.Failed(Lang.t(hindi, "How much did you do? Say it like \"20 push-ups\" or \"walked 30 minutes\".",
+                "कितना किया? ऐसे बताइए: \"20 पुश-अप\" या \"30 मिनट टहला\"।"))
+        FitnessStore.add(context, e)
+        val today = FitnessStore.summary(context, ActivityQuestion.Period.TODAY, hindi)
+        val head = Lang.t(hindi, "Logged: ${e.describe(false)}", "दर्ज किया: ${e.describe(true)}")
+        return Prepared.Done("🏋", head, today.lines().drop(1),
+            Lang.t(hindi, "Nice! Logged ${e.describe(false)}.", "बढ़िया! ${e.describe(true)} दर्ज कर लिया।"))
+    }
+
+    fun activity(period: ActivityQuestion.Period, hindi: Boolean): Prepared {
+        FitnessStore.startSteps(context)
+        val s = FitnessStore.summary(context, period, hindi)
+        val lines = s.lines()
+        return Prepared.Done("📈", lines.first(), lines.drop(1), lines.first())
+    }
+
+    private fun appFromArgs(app: String, query: String, userText: String): AppTask? {
+        val a = app.lowercase()
+        val kind = when {
+            a.contains("music") -> AppTask.App.YT_MUSIC
+            a.contains("you") -> AppTask.App.YOUTUBE
+            a.contains("spotify") -> AppTask.App.SPOTIFY
+            a.contains("map") -> AppTask.App.MAPS
+            a.contains("play") || a.contains("store") -> AppTask.App.PLAY_STORE
+            else -> return null
+        }
+        if (query.isBlank()) return null
+        val t = userText.lowercase()
+        val play = listOf("play", "lagao", "chalao", "bajao", "sunao", "लगाओ", "चलाओ", "बजाओ").any { t.contains(it) }
+        return AppTask(kind, query.trim(), play && kind != AppTask.App.MAPS && kind != AppTask.App.PLAY_STORE)
+    }
+
+    fun appTask(task: AppTask?, hindi: Boolean): Prepared {
+        if (task == null) return Prepared.Failed(Lang.t(hindi, "Which app, and what should I search for?", "किस ऐप में, और क्या खोजूँ?"))
+        val q = task.query.lowercase()
+        if (paymentWords.any { q.contains(it) }) {
+            return Prepared.Failed(Lang.t(hindi, "I don't do payment or banking tasks.", "मैं पेमेंट या बैंक वाले काम नहीं करती।"))
+        }
+        return Prepared.RunNow { AppControl.run(context, task, hindi) }
     }
 
     // --- set_medicine_reminder -------------------------------------------------

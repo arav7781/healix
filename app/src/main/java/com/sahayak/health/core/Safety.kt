@@ -19,7 +19,8 @@ sealed class GateDecision {
  */
 object SafetyPolicy {
     /** Skills the model is allowed to use in Phase 1. */
-    val allowList = setOf(Tools.SET_MEDICINE_REMINDER, Tools.CALL_CONTACT, Tools.OPEN_APP, Tools.REPLY, Tools.EMERGENCY_HELP)
+    val allowList = setOf(Tools.SET_MEDICINE_REMINDER, Tools.CALL_CONTACT, Tools.OPEN_APP, Tools.REPLY, Tools.EMERGENCY_HELP,
+        Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.ACTIVITY_SUMMARY, Tools.LIVE_WORKOUT, Tools.APP_SEARCH, Tools.WEB_SEARCH)
 
     /** Words that mean money is involved. Payments are never allowed. */
     private val paymentWords = listOf(
@@ -37,6 +38,15 @@ object SafetyPolicy {
                 val app = call.arg("app").lowercase()
                 if (paymentWords.any { app.contains(it) }) {
                     GateDecision.Block("I don't open payment or banking apps.")
+                } else GateDecision.Allow(call)
+            }
+            // Reading the health guide, logging exercise and opening the camera counter change nothing outside Healix.
+            Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.ACTIVITY_SUMMARY, Tools.LIVE_WORKOUT -> GateDecision.Allow(call)
+            // Searching in another app: never in payment or banking apps.
+            Tools.APP_SEARCH, Tools.WEB_SEARCH -> {
+                val app = (call.arg("app") + " " + call.arg("query")).lowercase()
+                if (call.tool == Tools.APP_SEARCH && paymentWords.any { app.contains(it) }) {
+                    GateDecision.Block("I don't search or tap in payment or banking apps.")
                 } else GateDecision.Allow(call)
             }
             Tools.CALL_CONTACT -> GateDecision.Confirm(call, "Call ${call.arg("name")}?")

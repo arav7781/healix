@@ -27,4 +27,26 @@ object AppPrefs {
     /** Whether Healix already asked for the notification permission (Android 13 and newer). */
     fun askedNotifications(c: Context) = p(c).getBoolean("asked_notif", false)
     fun setAskedNotifications(c: Context) = p(c).edit().putBoolean("asked_notif", true).apply()
+
+    /**
+     * Voice input mode. "offline": only the phone's offline speech packs (nothing leaves the phone).
+     * "online": the person agreed to use Google voice typing, which sends the voice to Google.
+     */
+    fun voiceOnline(c: Context) = p(c).getBoolean("voice_online", false)
+    fun setVoiceOnline(c: Context, v: Boolean) = p(c).edit().putBoolean("voice_online", v).apply()
+
+    /** Speak each sentence as soon as it is written, instead of waiting for the whole answer. */
+    fun streamVoice(c: Context) = p(c).getBoolean("stream_voice", true)
+    fun setStreamVoice(c: Context, v: Boolean) = p(c).edit().putBoolean("stream_voice", v).apply()
+
+    /** The model file the person picked (its file name); empty means "the best one found". */
+    fun modelName(c: Context) = p(c).getString("model_name", "") ?: ""
+    fun setModelName(c: Context, v: String) = p(c).edit().putString("model_name", v).apply()
+
+    /** Daily step goal for the activity summary. */
+    fun stepGoal(c: Context) = p(c).getInt("step_goal", 6000)
+
+    /** Whether the person has read what app control does (shown before the Settings page). */
+    fun sawAppControlNotice(c: Context) = p(c).getBoolean("app_control_notice", false)
+    fun setSawAppControlNotice(c: Context) = p(c).edit().putBoolean("app_control_notice", true).apply()
 }

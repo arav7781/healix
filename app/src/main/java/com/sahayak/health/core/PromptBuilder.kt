@@ -9,6 +9,9 @@ package com.sahayak.health.core
  */
 data class Prompt(val prefix: String, val suffix: String)
 
+/** One earlier exchange: what the person said and what Healix answered. */
+data class Turn(val user: String, val healix: String)
+
 /**
  * How a model family wants its conversation written. Swapping in another model
  * (for example your own fine-tuned Qwen or a Gemma) only needs the right format;
@@ -79,6 +82,7 @@ Rules:
 - Time is 24-hour HH:MM: subah/morning = AM; dopahar, shaam, raat, evening, night = PM.
 - Keep names exactly as said, in the same script. A relation like mom or मम्मी is the name.
 - Write reply text in the user's language: Hindi in Devanagari if they used Hindi or Hinglish.
+- Health or medicine questions use health_info; never answer them from memory.
 - Never diagnose and never say to start, stop or change a medicine.
 
 Examples:
@@ -90,14 +94,43 @@ User: open the calculator
 {"tool": "open_app", "args": {"app": "Calculator"}}
 User: main gir gaya hoon, madad karo
 {"tool": "emergency_help", "args": {}}
+User: can I take my sugar tablet after food
+{"tool": "health_info", "args": {"topic": "sugar medicine with food"}}
+User: maine aaj 3 set 15 squats kiye
+{"tool": "log_workout", "args": {"exercise": "squats", "amount": "3 sets of 15"}}
+User: count my push-ups with the camera
+{"tool": "live_workout", "args": {"exercise": "push-ups"}}
+User: youtube par Hanuman Chalisa lagao
+{"tool": "app_search", "args": {"app": "YouTube", "query": "Hanuman Chalisa"}}
 User: tum kaun ho
 {"tool": "reply", "args": {"text": "मैं हीलिक्स हूँ। मैं दवाई की याद दिला सकती हूँ, परिवार को फ़ोन कर सकती हूँ और ऐप खोल सकती हूँ।"}}
 """.trim()
 
-    fun forCommand(userText: String, f: ChatFormat = format): Prompt = Prompt(
+    fun forCommand(userText: String, f: ChatFormat = format, history: List<Turn> = emptyList()): Prompt = Prompt(
         prefix = f.systemStart + SYSTEM_PROMPT + f.systemEnd,
-        suffix = f.userStart + userText.trim() + f.userEnd + f.assistantStart,
+        suffix = historyText(history, f) + f.userStart + userText.trim() + f.userEnd + f.assistantStart,
     )
+
+    /** Earlier turns, written the way the model writes them, so follow-up questions make sense. */
+    private fun historyText(history: List<Turn>, f: ChatFormat): String = history.takeLast(1).joinToString("") { t ->
+        val reply = Json.write(mapOf("tool" to Tools.REPLY, "args" to mapOf("text" to t.healix.take(220))))
+        f.userStart + t.user.take(200) + f.userEnd + f.assistantStart + reply + f.userEnd
+    }
+
+    /**
+     * The writer's prompt: the question plus the health guide's notes. The model only
+     * turns checked notes into a short, warm answer in the person's language.
+     */
+    fun forWriter(userText: String, notes: String, hindi: Boolean, f: ChatFormat = format, history: List<Turn> = emptyList()): Prompt {
+        val lang = if (hindi) "Hindi, in Devanagari script" else "simple English"
+        val ask = "Question: " + userText.trim() + "\n\nHealth guide notes (checked facts, use only these):\n" + notes +
+            "\n\nAnswer with the reply tool: 2 to 4 short, warm sentences in " + lang + ", using only the notes. " +
+            "No medicine names, no doses, no diagnosis."
+        return Prompt(
+            prefix = f.systemStart + SYSTEM_PROMPT + f.systemEnd,
+            suffix = historyText(history, f) + f.userStart + ask + f.userEnd + f.assistantStart,
+        )
+    }
 
     /** Fixed prompt for the speed test: plain text, no skills, no cache. */
     const val BENCHMARK_USER_TEXT =

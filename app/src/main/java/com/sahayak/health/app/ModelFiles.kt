@@ -44,13 +44,23 @@ object ModelFiles {
     /** The name to show: the real model name for the built-in file. */
     fun displayName(file: File): String = if (file.name == BUNDLED_FILE) bundledName else file.name
 
-    /** The model to load on start: the built-in one, then UD-Q2_K_XL, then any 2B file, then the first file. */
+    /** The model to load on start: the one picked in the app, else the built-in one, then UD-Q2_K_XL, then any 2B file, then the first file. */
     fun preferred(context: Context): File? {
-        bundled(context)?.let { return it }
         val all = list(context)
+        val picked = AppPrefs.modelName(context)
+        if (picked.isNotEmpty()) all.firstOrNull { it.name == picked }?.let { return it }
+        bundled(context)?.let { return it }
         return all.firstOrNull { it.name.contains("UD-Q2_K_XL", ignoreCase = true) }
             ?: all.firstOrNull { it.name.contains("2B", ignoreCase = true) }
             ?: all.firstOrNull()
+    }
+
+    /** A short, friendly label for the model picker: "Qwen3.5 2B · Q2_K_XL · 0.9 GB". */
+    fun label(file: File): String {
+        val n = displayName(file).removeSuffix(".gguf").removeSuffix(".GGUF")
+        val gb = file.length() / 1e9
+        val size = if (gb >= 1) String.format(java.util.Locale.US, "%.1f GB", gb) else "${file.length() / 1_000_000} MB"
+        return "$n · $size"
     }
 
     fun dir(context: Context): File {

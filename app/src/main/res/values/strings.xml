@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">When you ask Healix to play something on YouTube or YouTube Music, this lets Healix tap the first result for you, once, within 15 seconds of your request. It only works in those two apps, never types, and reads or keeps nothing else. You can turn it off here at any time.</string>
+</resources>

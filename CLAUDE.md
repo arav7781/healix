@@ -1,8 +1,11 @@
 # Healix (formerly Sahayak): rules for Claude Code in this project
 
 Healix is an offline, voice-first health companion for Android, for older people and
-their families in India. v0.3: full-height chat (ui/ChatScreen) with the orb in the top bar,
-an agents panel (ui/AgentStrip), skills (reminder, call, open app, emergency), instant
+their families in India. v0.4: clean chat (ui/ChatScreen) with inline agent steps, a "+" sheet and
+model picker; core/Orchestrator (triage → knowledge from core/HealthGuide → writer → ReplyGuard
+safety per sentence, or planner → tool), sentence-streamed TTS (core/SentenceStream), fitness
+logging and camera rep counting (core/Fitness, app/FitnessStore, ui/WorkoutScreen), app tasks
+(core/AppTasks, app/AppControl, app/HealixAccessibility). From v0.3: skills (reminder, call, open app, emergency), instant
 time/date answers, everyday-symptom advice (core/Symptoms), health checks with the phone's
 sensors (ui/LabScreen, core/Vitals), a background service (app/Background), speed and tool tests.
 The package id stays com.sahayak.health so updates install over v0.1; only visible names say Healix.
@@ -20,6 +23,14 @@ The package id stays com.sahayak.health so updates install over v0.1; only visib
   Anything that screens for disease (SpO2, AFib, anaemia, hearing, cough) stays on the
   roadmap until clinical testing and regulatory advice (CDSCO in India, FDA in the US).
 - In the background, nothing that opens another app or needs a yes runs; it waits for resume.
+- The writer only gets checked notes from core/HealthGuide; every sentence passes core ReplyGuard
+  (no doses, frequencies, medicine changes, new drug names, diagnoses) before it is shown or spoken.
+- HealixAccessibility only listens to YouTube and YouTube Music (res/xml), only acts within 15 s
+  of the user's own request, only taps one result, never types, never touches payment apps.
+  Show the in-app disclosure before sending anyone to Accessibility settings.
+- Online voice (Google voice typing) is opt-in by the user's tap only (AppPrefs.voiceOnline).
+- Web search through an online API (OpenAI or other) needs INTERNET and is NOT built; it needs
+  the owner's explicit decision first. Web searches open the phone's browser instead.
 
 ## Where decisions live
 - Alarm times come from core/TimeResolver (the user's words), not the model's hour.

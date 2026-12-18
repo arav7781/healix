@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Healix (formerly Sahayak), phase 1 v0.3. RULE: never add android.permission.INTERNET (see CLAUDE.md).
+  Healix (formerly Sahayak), phase 1 v0.4. RULE: never add android.permission.INTERNET (see CLAUDE.md).
   The app opens model download pages in the phone's browser instead.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Android 13+: to say when a background task is done. Asked once. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Android 10+: today's steps from the phone's own step counter, for "how active was I today?".
+         Asked the first time you ask about steps or activity. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -44,6 +48,15 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- Apps Healix can search in when you ask ("play bhajans on YouTube"). -->
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.android.vending" />
     </queries>
 
     <application
@@ -76,6 +89,22 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="On-device AI assistant finishing a task the user started" />
+        </service>
+
+        <!-- Optional, off until you turn it on in Settings > Accessibility: taps the first
+             YouTube / YouTube Music result after you ask Healix to play something. It only
+             receives events from those two apps (res/xml/healix_accessibility.xml). -->
+        <service
+            android:name="com.sahayak.health.app.HealixAccessibility"
+            android:exported="true"
+            android:label="Healix: play on YouTube"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/healix_accessibility" />
         </service>
     </application>
 </manifest>

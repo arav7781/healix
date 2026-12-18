@@ -1,13 +1,43 @@
 <p align="center"><img src="docs/healix-banner.jpg" alt="Healix: offline health helper for Android. Your health. Our care." width="100%"></p>
 
-# Healix v0.3: offline AI health companion for Android
+# Healix v0.4: offline AI health and fitness companion for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.3 installs over earlier versions (same package, com.sahayak.health, and the same
+v0.4 installs over earlier versions (same package, com.sahayak.health, and the same
 test key), so your imported model and settings stay.
 
-## What's new in v0.3
+## What's new in v0.4
+- **A new, cleaner design**: white chat with a slim top bar, a "+" button for the
+  workout camera, health checks and more, soft press animations, and answers that
+  stream in smoothly with a caret. A small line above each answer shows the agents that
+  worked on it; tap it to see each step.
+- **Real agents for health and medicine questions**: Triage (warning signs) → Knowledge
+  (a checked, built-in health guide) → Writer (the model writes the answer from those
+  notes, in your language, using the last turn as context) → Safety (every sentence is
+  checked before it is shown or spoken: no doses, no "stop/start/change your medicine",
+  no diagnoses, no drug names you didn't mention). Other requests go to the Planner,
+  which picks one tool as JSON; Kotlin checks and runs it.
+- **Speaks as it writes**: each sentence is spoken as soon as it is finished and checked,
+  so the voice starts with the first sentence instead of after the whole answer.
+- **Voice typing fixed**: Healix tries the phone's on-device recognizer, then Google's
+  speech service by name, then the default one, in Hindi and then English (India). If none
+  works offline, it offers to download the offline pack or (only if you tap it) use Google
+  voice typing online, and falls back to the phone's own voice typing pop-up.
+- **Gym and activity in the same chat**: "I did 3 sets of 12 push-ups", "ran 5 km",
+  "आज 30 मिनट योग किया" are logged on the phone. "How active was I this week?" sums it up
+  with today's steps from the phone's step counter.
+- **Live workout camera** (+ → Live workout, or "count my squats"): the front camera
+  counts reps out loud for squats, push-ups, jumping jacks, sit-ups, lunges and burpees.
+  Experimental: it follows the movement of light, not a body-pose model, and keeps no video.
+- **Do things in other apps**: "play yoga for beginners on YouTube", "Hanuman Chalisa
+  YouTube par lagao", "directions to AIIMS", "search the web for dengue tips". Healix opens
+  the app's own search. If you turn on "Healix: play on YouTube" in Accessibility settings,
+  it also taps the first result for you (YouTube and YouTube Music only, within 15 seconds
+  of your request, never anything else).
+- **Pick the model in the app**: tap the model name under "Healix".
+
+## What came in v0.3
 - **A cleaner, full-height chat**: a welcome page with big suggestion cards, then the
   conversation gets the whole screen. The orb moves into the top bar, Healix's replies
   read like a page, and an always-visible **SOS** button sits beside settings.
@@ -58,8 +88,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.3.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.3.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.4.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.4.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -128,7 +158,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.3.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.4.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

@@ -28,6 +28,12 @@ object Tools {
     const val OPEN_APP = "open_app"
     const val REPLY = "reply"
     const val EMERGENCY_HELP = "emergency_help"
+    const val HEALTH_INFO = "health_info"
+    const val LOG_WORKOUT = "log_workout"
+    const val ACTIVITY_SUMMARY = "activity_summary"
+    const val LIVE_WORKOUT = "live_workout"
+    const val APP_SEARCH = "app_search"
+    const val WEB_SEARCH = "web_search"
 
     val all: List<ToolSpec> = listOf(
         ToolSpec(
@@ -52,6 +58,42 @@ object Tools {
             EMERGENCY_HELP,
             "The user feels very unwell, is hurt, or asks for urgent help.",
             emptyList(),
+        ),
+        ToolSpec(
+            HEALTH_INFO,
+            "Any question about symptoms, medicines, food, sleep, exercise or health; the health guide answers it.",
+            listOf(ParamSpec("topic", "What the question is about, in a few words")),
+        ),
+        ToolSpec(
+            LOG_WORKOUT,
+            "Save exercise the user did, like 20 push-ups or a 5 km run.",
+            listOf(
+                ParamSpec("exercise", "The exercise, for example push-ups, squats, run, walk, yoga"),
+                ParamSpec("amount", "How much, for example 20, 3 sets of 12, 5 km or 30 minutes"),
+            ),
+        ),
+        ToolSpec(
+            ACTIVITY_SUMMARY,
+            "Tell the user what exercise and steps they did.",
+            listOf(ParamSpec("period", "today or week")),
+        ),
+        ToolSpec(
+            LIVE_WORKOUT,
+            "Open the camera to count reps live while the user exercises.",
+            listOf(ParamSpec("exercise", "The exercise to count, for example squats or push-ups")),
+        ),
+        ToolSpec(
+            APP_SEARCH,
+            "Search or play something inside an app: YouTube, YouTube Music, Spotify, Google Maps or Play Store.",
+            listOf(
+                ParamSpec("app", "The app, for example YouTube"),
+                ParamSpec("query", "What to search for or play"),
+            ),
+        ),
+        ToolSpec(
+            WEB_SEARCH,
+            "Search the web in the phone's browser.",
+            listOf(ParamSpec("query", "What to search for")),
         ),
         ToolSpec(
             REPLY,
