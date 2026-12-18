@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="HealixTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/healix_navy_dark</item>
+        <item name="android:navigationBarColor">@color/healix_cream</item>
+        <item name="android:colorAccent">@color/healix_green</item>
+    </style>
+</resources>

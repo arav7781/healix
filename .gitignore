@@ -1,0 +1,11 @@
+build/
+models/
+*.part
+app/src/main/jniLibs/arm64-v8a/libsahayak_model.so
+engine/build-*/
+*.gguf
+*.keystore
+*.jks
+local.properties
+.gradle/
+.idea/

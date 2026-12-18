@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Healix palette, taken from the logo -->
+    <color name="healix_icon_bg">#FFF6EC</color>
+    <color name="healix_cream">#FFF8F0</color>
+    <color name="healix_navy">#0B2A5B</color>
+    <color name="healix_navy_dark">#061436</color>
+    <color name="healix_saffron">#FF7A1A</color>
+    <color name="healix_green">#1E8E3E</color>
+</resources>

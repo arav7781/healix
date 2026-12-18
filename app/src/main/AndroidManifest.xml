@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Healix (formerly Sahayak), phase 1 v0.2. RULE: never add android.permission.INTERNET (see CLAUDE.md).
+  The app opens model download pages in the phone's browser instead.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- To find the person to call by name. Asked for the first time you ask to call someone. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- To create medicine reminders in the phone's Clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- To hear you when you tap the orb or the mic. Asked for the first time you tap it. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Apps this app needs to see (Android 11+ hides other apps unless listed). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <!-- The phone's speech recognizer and text-to-speech voices. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Healix"
+        android:theme="@style/HealixTheme">
+        <activity
+            android:name="com.sahayak.health.app.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Calls Zig's bundled clang for arm64 Linux (musl). SAHAYAK_MCPU picks the CPU
+# features, for example generic+v8_2a+dotprod+fullfp16 (see build_engine.sh).
+exec "${ZIG:-zig}" c++ -target aarch64-linux-musl -mcpu="${SAHAYAK_MCPU:-generic}" "$@"

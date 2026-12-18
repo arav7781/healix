@@ -1,0 +1,3 @@
+#!/bin/sh
+# Calls Zig's bundled compiler tools (pip install ziglang==0.14.1).
+exec "${ZIG:-zig}" ar "$@"

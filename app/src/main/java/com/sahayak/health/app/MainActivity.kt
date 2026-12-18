@@ -1,0 +1,175 @@
+package com.sahayak.health.app
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.sahayak.health.ui.ChatScreen
+import com.sahayak.health.ui.Screen
+import com.sahayak.health.ui.SetupScreen
+import com.sahayak.health.ui.SpeedScreen
+import com.sahayak.health.ui.TestsScreen
+import com.sahayak.health.ui.Ui
+
+/**
+ * Two levels: the assistant (orb and conversation) is the home screen; the
+ * gear opens Settings, with Setup, Speed and Tests for checking the phone.
+ */
+class MainActivity : Activity() {
+    private lateinit var chat: ChatScreen
+    private lateinit var setup: SetupScreen
+    private lateinit var tabs: List<Pair<String, Screen>>
+    private val frame by lazy { FrameLayout(this) }
+    private val settingsContent by lazy { FrameLayout(this) }
+    private lateinit var settingsView: LinearLayout
+    private val tabViews = mutableListOf<TextView>()
+    private var current = 0
+    private var inSettings = false
+    private val listener: () -> Unit = {
+        chat.refresh()
+        if (inSettings) tabs[current].second.refresh()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFF061436.toInt()
+        window.navigationBarColor = 0xFFFFF8F0.toInt()
+        ModelFiles.dir(this)
+
+        chat = ChatScreen(this) { openSettings(0) }
+        setup = SetupScreen(this) { chat.voice.describe }
+        tabs = listOf("Setup" to setup, "Speed" to SpeedScreen(this), "Tests" to TestsScreen(this))
+        settingsView = buildSettings()
+
+        frame.addView(chat.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        frame.addView(settingsView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        settingsView.visibility = View.GONE
+        setContentView(frame)
+
+        EngineHolder.addListener(listener)
+        val model = ModelFiles.preferred(this)
+        if (model == null && EngineHolder.engine == null) {
+            openSettings(0)
+        } else if (model != null && EngineHolder.engine == null && !EngineHolder.busy) {
+            // Load in the background straight away; the orb shows the progress.
+            EngineHolder.load(this, model, EngineHolder.threads)
+        }
+        chat.refresh()
+    }
+
+    private fun buildSettings(): LinearLayout {
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(Color.WHITE)
+        root.isClickable = true
+
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.setGravity(Gravity.CENTER_VERTICAL)
+        bar.setBackgroundColor(0xFF061436.toInt())
+        bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6))
+        val back = TextView(this)
+        back.text = "←"
+        back.textSize = 26f
+        back.setTextColor(Color.WHITE)
+        back.gravity = Gravity.CENTER
+        back.contentDescription = "Back to the assistant"
+        back.setOnClickListener { closeSettings() }
+        bar.addView(back, LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)))
+        val title = TextView(this)
+        title.text = "Settings and tests"
+        title.textSize = 20f
+        title.setTextColor(Color.WHITE)
+        bar.addView(title)
+        root.addView(bar)
+
+        val tabRow = LinearLayout(this)
+        tabRow.orientation = LinearLayout.HORIZONTAL
+        tabRow.setBackgroundColor(Ui.CARD)
+        tabs.forEachIndexed { i, (label, _) ->
+            val t = TextView(this)
+            t.text = label
+            t.gravity = Gravity.CENTER
+            t.textSize = 16f
+            t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12))
+            t.setOnClickListener { showTab(i) }
+            tabRow.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabViews += t
+        }
+        root.addView(tabRow)
+        root.addView(settingsContent, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun openSettings(tab: Int) {
+        inSettings = true
+        showTab(tab)
+        settingsView.visibility = View.VISIBLE
+        settingsView.translationX = frame.width.toFloat().coerceAtLeast(1f)
+        settingsView.animate().translationX(0f).setInterpolator(Ui.decelerate(2f)).setDuration(260).start()
+    }
+
+    private fun closeSettings() {
+        inSettings = false
+        settingsView.animate().translationX(frame.width.toFloat()).setDuration(220)
+            .withEndAction { settingsView.visibility = View.GONE }.start()
+        chat.refresh()
+    }
+
+    private fun showTab(i: Int) {
+        current = i
+        settingsContent.removeAllViews()
+        settingsContent.addView(tabs[i].second.view)
+        tabViews.forEachIndexed { j, t ->
+            t.setTextColor(if (j == i) Ui.ACCENT else Ui.MUTED)
+            t.setBackgroundColor(if (j == i) Ui.ACCENT_LIGHT else Ui.CARD)
+        }
+        tabs[i].second.refresh()
+    }
+
+    @Deprecated("Plain Activity API, fine for this app")
+    override fun onBackPressed() {
+        if (inSettings) closeSettings() else super.onBackPressed()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        chat.refresh()
+        if (inSettings) tabs[current].second.refresh()
+    }
+
+    override fun onPause() {
+        chat.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        EngineHolder.removeListener(listener)
+        chat.onDestroy()
+        super.onDestroy()
+    }
+
+    @Deprecated("Plain Activity API, fine for this app")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == SetupScreen.REQUEST_IMPORT && resultCode == RESULT_OK && uri != null) {
+            openSettings(0)
+            setup.onPicked(uri)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            ChatScreen.REQUEST_CONTACTS -> chat.onContactsPermission(ChatScreen.granted(grantResults))
+            ChatScreen.REQUEST_MIC -> chat.onMicPermission(ChatScreen.granted(grantResults))
+        }
+    }
+}

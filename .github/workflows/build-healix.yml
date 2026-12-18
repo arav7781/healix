@@ -1,0 +1,44 @@
+# Builds the Healix APK with the model inside, on GitHub's computers (they can reach
+# huggingface.co). Run it from the Actions tab: "Build Healix APK" > Run workflow.
+# The finished APK (about 1 GB) is under the run's Artifacts.
+name: Build Healix APK
+on:
+  workflow_dispatch:
+    inputs:
+      model_file:
+        description: GGUF file name in the model repo
+        default: Qwen3.5-2B-UD-Q2_K_XL.gguf
+      model_repo:
+        description: Hugging Face repo
+        default: unsloth/Qwen3.5-2B-GGUF
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-17-jdk-headless
+      - name: Download the model
+        env:
+          HEALIX_MODEL_FILE: ${{ inputs.model_file }}
+          HEALIX_MODEL_REPO: ${{ inputs.model_repo }}
+        run: tools/get_model.sh
+      - name: Signing key
+        # Optional repository secret HEALIX_KEYSTORE_B64 (base64 of debug.keystore) keeps the
+        # same signature as earlier builds, so the APK installs over them. Without it a new key is made.
+        env:
+          KS: ${{ secrets.HEALIX_KEYSTORE_B64 }}
+        run: if [ -n "$KS" ]; then echo "$KS" | base64 -d > debug.keystore; fi
+      - name: Build the APK with the model inside
+        env:
+          SAHAYAK_MODEL: models/${{ inputs.model_file }}
+        run: ./build_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Healix-apk
+          path: build/Healix-v*.apk
+          compression-level: 0
