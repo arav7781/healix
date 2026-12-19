@@ -89,6 +89,10 @@ class Voice(context: Context, private val listener: Listener) {
 
     val canListen: Boolean get() = SpeechRecognizer.isRecognitionAvailable(app) || onDeviceAvailable()
 
+    private var gen = 0
+    private var pending = 0
+    private var serial = 0
+
     init {
         tts = TextToSpeech(app) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
@@ -120,9 +124,6 @@ class Voice(context: Context, private val listener: Listener) {
     // --- speaking -------------------------------------------------------------------
 
     /** Utterances of one answer share a generation; stopping starts a new one, so old callbacks are ignored. */
-    private var gen = 0
-    private var pending = 0
-    private var serial = 0
 
     private fun genOf(id: String?): Int = id?.split('-')?.getOrNull(1)?.toIntOrNull() ?: -1
 

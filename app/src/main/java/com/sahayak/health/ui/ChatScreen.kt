@@ -111,6 +111,14 @@ class ChatScreen(
     private var partialView: TextView? = null
     private val sheet = Sheet()
 
+    private var chipCount = 0
+    /** Opens the red emergency page (set by the activity). */
+    var onSos: (() -> Unit)? = null
+    private var lastActionIcon: Ic? = null
+    private var outcome: String? = null
+    private var outcomeNeedsYou = false
+    private var lastSoftScroll = 0L
+    private var symptomFlow: SymptomFlow? = null
     init {
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(Fx.CANVAS)
@@ -120,21 +128,22 @@ class ChatScreen(
         val top = LinearLayout(activity)
         top.orientation = LinearLayout.HORIZONTAL
         top.setGravity(Gravity.CENTER_VERTICAL)
-        top.setPadding(dp(16), dp(10), dp(12), dp(8))
+        top.setPadding(dp(20), dp(14), dp(20), dp(14))
+        top.setBackgroundColor(Color.WHITE)
         val logo = android.widget.ImageView(activity)
         logo.setImageResource(activity.resources.getIdentifier("healix_mark", "drawable", activity.packageName))
         logo.contentDescription = "Healix logo"
-        top.addView(logo, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(10) })
+        top.addView(logo, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(10) })
         val titles = LinearLayout(activity)
         titles.orientation = LinearLayout.VERTICAL
         val title = TextView(activity)
         title.text = Lang.t(AppPrefs.hindiUi(activity), "Ask Healix", "हीलिक्स से पूछें")
-        title.textSize = 19f
+        title.textSize = 18f
         title.setTextColor(INK)
         title.letterSpacing = -0.01f
-        title.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        title.typeface = Type.heading(activity)
         titles.addView(title)
-        modelPill.textSize = 12.5f
+        modelPill.textSize = 12f
         modelPill.setTextColor(SUB)
         modelPill.maxLines = 1
         modelPill.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -149,24 +158,13 @@ class ChatScreen(
         titles.addView(caption)
         titles.setOnClickListener { showModelSheet() }
         top.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sos = TextView(activity)
-        sos.text = "SOS"
-        sos.textSize = 13f
-        sos.setTextColor(Ui.DANGER)
-        sos.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        sos.gravity = Gravity.CENTER
-        sos.background = Fx.glass(activity, 17, 0xF2FFF1F0.toInt(), 0x33D32F2F)
-        Fx.pressable(sos)
-        sos.contentDescription = "Emergency help"
-        sos.setOnClickListener { showEmergency(RedFlags.Match("emergency", mentalHealth = false), hindi = false, fromModel = true) }
-        top.addView(sos, LinearLayout.LayoutParams(dp(50), dp(34)).apply { marginEnd = dp(2) })
-        val gear = Icons.box(activity, Ic.GEAR, INK, 22, 40)
-        gear.contentDescription = "Settings and tests"
-        gear.setOnClickListener { openSettings() }
-        gear.background = Ui.rounded(Color.WHITE, 20, activity, Fx.GLASS_LINE)
-        Fx.pressable(gear)
-        top.addView(gear, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val sos = K.sos(activity, "Emergency help") {
+            val open = onSos
+            if (open != null) open() else showEmergency(RedFlags.Match("emergency", mentalHealth = false), hindi = false, fromModel = true)
+        }
+        top.addView(sos)
         root.addView(top)
+        root.addView(View(activity).apply { setBackgroundColor(Fx.GLASS_LINE) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(1, dp(1) / 2 + 1)))
         topBar = top
 
         // --- the conversation, with a welcome page before it starts -----------------
@@ -282,7 +280,6 @@ class ChatScreen(
         }
     }
 
-    private var chipCount = 0
 
     /** A soft press: shrinks a little under the finger and springs back. */
     private fun pressable(v: View) = Fx.pressable(v)
@@ -310,24 +307,25 @@ class ChatScreen(
         val outer = LinearLayout(activity)
         outer.orientation = LinearLayout.HORIZONTAL
         outer.setGravity(Gravity.BOTTOM)
-        outer.setPadding(dp(12), dp(6), dp(12), dp(14))
+        outer.setPadding(dp(12), dp(10), dp(12), dp(10))
+        outer.setGravity(Gravity.CENTER_VERTICAL)
 
-        plusButton.background = Ui.rounded(Color.WHITE, 23, activity, Fx.GLASS_LINE)
+        plusButton.background = Ui.rounded(Color.WHITE, 24, activity, Fx.GLASS_LINE)
         plusButton.addView(IconView(activity, Ic.PLUS, INK), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-        plusButton.elevation = dp(3).toFloat()
         Fx.pressable(plusButton)
         plusButton.contentDescription = "More: live workout camera, health checks, log a workout"
         plusButton.setOnClickListener { it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); showPlusSheet() }
-        outer.addView(plusButton, LinearLayout.LayoutParams(dp(46), dp(46)).apply { marginEnd = dp(8); bottomMargin = dp(3) })
+        outer.addView(plusButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(8) })
 
         val bar = LinearLayout(activity)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setGravity(Gravity.CENTER_VERTICAL)
-        bar.background = Ui.rounded(Color.WHITE, 26, activity, Fx.GLASS_LINE)
-        bar.elevation = dp(6).toFloat()
-        bar.setPadding(dp(4), dp(3), dp(4), dp(3))
+        bar.background = Ui.rounded(Color.WHITE, 24, activity, Fx.GLASS_LINE)
+        bar.minimumHeight = dp(48)
+        bar.setPadding(dp(6), dp(2), dp(4), dp(2))
         input.hint = "Ask Healix · हिंदी या English"
-        input.textSize = 17f
+        input.textSize = 15f
+        input.typeface = Type.body(activity)
         input.setTextColor(INK)
         input.setHintTextColor(SUB)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -359,7 +357,6 @@ class ChatScreen(
         return outer
     }
 
-    private var lastActionIcon: Ic? = null
 
     private fun paintActionButton() {
         val busy = EngineHolder.busy && EngineHolder.engine != null
@@ -381,15 +378,14 @@ class ChatScreen(
             actionButton.scaleX = 0.8f; actionButton.scaleY = 0.8f
             actionButton.animate().scaleX(1f).scaleY(1f).setInterpolator(Ui.overshoot(3f)).setDuration(200).start()
         }
-        val colors = when {
-            voice.listening -> intArrayOf(Fx.CORAL, 0xFFE0453A.toInt())
-            busy || voice.speaking -> intArrayOf(Fx.NAVY, 0xFF1E3A6B.toInt())
-            else -> intArrayOf(Fx.INDIGO, Fx.TEAL)
-        }
-        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
+        val g = GradientDrawable()
         g.setShape(GradientDrawable.OVAL)
+        g.setColor(when {
+            voice.listening -> Fx.RED
+            busy || voice.speaking -> Fx.NAVY
+            else -> Fx.INDIGO
+        })
         actionButton.background = g
-        actionButton.elevation = dp(3).toFloat()
         pulse.active = voice.listening
     }
 
@@ -930,8 +926,6 @@ class ChatScreen(
     }
 
     /** What the background notification says when this task ends while Healix is off screen. */
-    private var outcome: String? = null
-    private var outcomeNeedsYou = false
 
     private fun act(text: String, hindi: Boolean, p: Prepared, raw: String, steps: AgentSteps?) {
         when (p) {
@@ -1388,7 +1382,7 @@ class ChatScreen(
         fun drop() {
             done = true
             main.removeCallbacks(frame)
-            view?.let { list.removeView(it) }
+            view?.let { v -> list.removeView(v.parent as? View ?: v) }
             view = null
         }
     }
@@ -1417,24 +1411,40 @@ class ChatScreen(
     private fun userBubble(text: String) {
         val t = TextView(activity)
         t.text = text
-        t.textSize = 17f
+        t.textSize = 15.5f
         t.setTextColor(Color.WHITE)
-        t.setLineSpacing(0f, 1.1f)
-        t.background = userBubbleGradient()
-        t.elevation = dp(2).toFloat()
-        t.setPadding(dp(16), dp(10), dp(16), dp(10))
+        t.typeface = Type.body(activity)
+        t.setLineSpacing(0f, 1.12f)
+        t.background = userBubbleBg(Fx.NAVY)
+        t.maxWidth = (activity.resources.displayMetrics.widthPixels * 0.78f).toInt()
+        t.setPadding(dp(15), dp(11), dp(15), dp(11))
         addAnimated(t, mine = true)
     }
 
+    /** Healix's reply: the small logo, then a white bubble (as in the design). */
     private fun botBubble(text: String, animate: Boolean = true): TextView {
+        val row = LinearLayout(activity)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setGravity(Gravity.BOTTOM)
+        val logo = android.widget.ImageView(activity)
+        logo.setImageResource(activity.resources.getIdentifier("healix_mark", "drawable", activity.packageName))
+        row.addView(logo, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(8) })
         val t = TextView(activity)
         t.text = text
-        t.textSize = 17f
+        t.textSize = 15.5f
         t.setTextColor(INK)
-        t.setLineSpacing(0f, 1.25f)
+        t.typeface = Type.body(activity)
+        t.setLineSpacing(0f, 1.22f)
         t.setTextIsSelectable(true)
-        t.setPadding(dp(2), dp(4), dp(2), dp(2))
-        addAnimated(t, mine = false, full = true, animate = animate)
+        t.background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            setStroke(maxOf(1, dp(1)), Fx.GLASS_LINE)
+            setCornerRadii(floatArrayOf(r(20), r(20), r(20), r(20), r(20), r(20), r(6), r(6)))
+        }
+        t.maxWidth = (activity.resources.displayMetrics.widthPixels * 0.80f).toInt()
+        t.setPadding(dp(14), dp(12), dp(14), dp(12))
+        row.addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addAnimated(row, mine = false, full = true, animate = animate)
         return t
     }
 
@@ -1455,7 +1465,6 @@ class ChatScreen(
 
     private fun scrollDown() = scroll.post { scroll.smoothScrollTo(0, list.height) }
 
-    private var lastSoftScroll = 0L
     private fun scrollDownSoft() {
         val now = System.currentTimeMillis()
         if (now - lastSoftScroll < 120) return
@@ -1465,7 +1474,6 @@ class ChatScreen(
 
     // --- symptom check agent, SOS, voice from Home -------------------------------------------
 
-    private var symptomFlow: SymptomFlow? = null
 
     /** Starts the symptom check agent as a card in the chat; [area] null asks what's wrong first. */
     fun startSymptomCheck(area: SymptomCheck.Area? = null, said: String = "") {

@@ -66,6 +66,12 @@ class LabScreen(
     private fun dp(v: Int) = Ui.dp(activity, v)
     private fun t(en: String, hi: String) = if (hindi) hi else en
 
+    private var onMenu = false
+    private var headerBar: View? = null
+    /** Right side of the page header (e.g. "Sound on" or "Try 2 of 5"). */
+    private val headRight = LinearLayout(activity)
+    private val backIcon by lazy { Icons.box(activity, Ic.BACK, Fx.INK, 22, 44) }
+
     init {
         if (inline) buildInline() else buildPage()
     }
@@ -91,8 +97,6 @@ class LabScreen(
         view.addView(col)
     }
 
-    private val backIcon by lazy { Icons.box(activity, Ic.BACK, Fx.INK, 22, 44) }
-
     private fun buildPage() {
         view.setBackgroundColor(Fx.CANVAS)
         view.isClickable = true
@@ -101,15 +105,17 @@ class LabScreen(
         val bar = LinearLayout(activity)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setGravity(Gravity.CENTER_VERTICAL)
-        bar.setPadding(dp(8), dp(10), dp(16), dp(4))
+        bar.setPadding(dp(10), dp(14), dp(16), dp(4))
         backIcon.contentDescription = "Back"
         backIcon.setOnClickListener { back() }
         bar.addView(backIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
-        titleView.textSize = 22f
-        titleView.setTextColor(Fx.NAVY)
-        titleView.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        titleView.textSize = 17f
+        titleView.setTextColor(Fx.INK)
+        titleView.typeface = Type.heading(activity)
         titleView.setPadding(dp(6), 0, 0, 0)
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(headRight)
+        headerBar = bar
         col.addView(bar)
         col.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         view.addView(col)
@@ -152,11 +158,18 @@ class LabScreen(
         onBusy(false, "")
     }
 
-    private var onMenu = false
+
+    /** Shows the page header with [title] and an empty right side. */
+    private fun header(title: String) {
+        if (!inline) { backIcon.visibility = View.VISIBLE; headerBar?.visibility = View.VISIBLE }
+        headRight.removeAllViews()
+        titleView.text = title
+    }
 
     private fun page(title: String, build: (Column) -> Unit) {
         onMenu = false
-        if (!inline) backIcon.visibility = View.VISIBLE
+        if (!inline) { backIcon.visibility = View.VISIBLE; headerBar?.visibility = View.VISIBLE }
+        headRight.removeAllViews()
         titleView.text = title
         content.removeAllViews()
         val (scroll, c) = Column.page(activity)
@@ -176,50 +189,70 @@ class LabScreen(
     // --- the menu ----------------------------------------------------------------
 
     private fun showMenu() {
-        page(t("Health checks", "स्वास्थ्य जाँच")) { c ->
-            c.text(t("Free checks with your phone's own sensors. No lab visit, no internet, nothing leaves your phone.",
-                "फ़ोन के अपने सेंसर से मुफ़्त जाँच। न लैब, न इंटरनेट, कुछ भी फ़ोन से बाहर नहीं जाता।"), 16f)
-            val groups = listOf(
-                t("Heart and breathing", "दिल और साँस") to listOf(LabIntent.Kind.FINGER_PULSE, LabIntent.Kind.BREATHING, LabIntent.Kind.FACE_PULSE),
-                t("Movement and falls", "चलना और गिरने का ख़तरा") to listOf(LabIntent.Kind.WALK_TEST, LabIntent.Kind.SIT_TO_STAND, LabIntent.Kind.BALANCE),
-                t("Hands, reactions and eyes", "हाथ, प्रतिक्रिया और आँखें") to listOf(LabIntent.Kind.STEADINESS, LabIntent.Kind.TAPPING, LabIntent.Kind.REACTION, LabIntent.Kind.NEAR_VISION),
-            )
-            for ((name, kinds) in groups) {
-                c.add(W.section(activity, name), 4)
-                for (k in kinds) {
-                    val ch = Catalog.byKind(k) ?: continue
-                    val row = LinearLayout(activity)
-                    row.orientation = LinearLayout.HORIZONTAL
-                    row.background = W.card(activity, 20)
-                    row.setPadding(dp(14), dp(14), dp(12), dp(14))
-                    row.setGravity(Gravity.CENTER_VERTICAL)
-                    row.addView(Icons.box(activity, ch.icon, Fx.INDIGO, 24, 46, Ui.rounded(Fx.INFO_BG, 23, activity)), LinearLayout.LayoutParams(dp(46), dp(46)))
-                    val tc = LinearLayout(activity)
-                    tc.orientation = LinearLayout.VERTICAL
-                    tc.setPadding(dp(12), 0, dp(6), 0)
-                    tc.addView(W.text(activity, t(ch.en, ch.hi), 16.5f, Fx.INK, medium = true))
-                    tc.addView(W.text(activity, t(ch.howEn, ch.howHi), 13.5f, Fx.SUB).apply { setPadding(0, dp(2), 0, 0) })
-                    val last = LabStore.last(activity, ch.key)
-                    if (last != null) {
-                        val day = SimpleDateFormat("d MMM", Locale.US).format(Date(last.at))
-                        tc.addView(W.text(activity, t("Last: ", "पिछली बार: ") + last.text + " · " + day, 13.5f, Fx.INDIGO).apply { setPadding(0, dp(4), 0, 0) })
-                    }
-                    row.addView(tc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    row.addView(IconView(activity, Ic.CHEVRON, 0xFF9AA8BA.toInt()), LinearLayout.LayoutParams(dp(20), dp(20)))
-                    Fx.pressable(row)
-                    row.setOnClickListener { showIntro(ch.kind) }
-                    c.add(row, 8)
-                }
+        page("") { c ->
+            c.add(K.heading(activity, t("Checks", "जाँचें"), 28f), 14)
+            c.text(t("Quick checks using just your phone. Each one takes under a minute.", "सिर्फ़ फ़ोन से जल्दी जाँचें। हर जाँच एक मिनट से कम लेती है।"), 15f, color = Fx.SUB)
+            val tip = K.row(activity, Gravity.TOP)
+            tip.background = Ui.rounded(Fx.INFO_BG, 14, activity)
+            tip.setPadding(dp(14), dp(12), dp(14), dp(12))
+            tip.addView(IconView(activity, Ic.INFO, 0xFF0E3F86.toInt()), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10); topMargin = dp(1) })
+            tip.addView(K.text(activity, t("For walking and balance, have someone nearby and stay next to a wall or chair.",
+                "चलने और संतुलन के लिए पास में कोई रहे और दीवार या कुर्सी के पास रहें।"), 14f, 0xFF0E3F86.toInt()), K.weight())
+            c.add(tip, 14)
+            val main = listOf(
+                LabIntent.Kind.FINGER_PULSE to t("Fingertip on the back camera · 30 s", "पीछे के कैमरा पर उँगली · 30 सेकंड"),
+                LabIntent.Kind.WALK_TEST to t("Chair, a 3 m mark, phone in pocket", "कुर्सी, 3 मीटर का निशान, फ़ोन जेब में"),
+                LabIntent.Kind.BALANCE to t("Feet together, phone to chest · 20 s", "पैर साथ, फ़ोन छाती पर · 20 सेकंड"),
+                LabIntent.Kind.STEADINESS to t("Phone flat at arm's length · 15 s", "फ़ोन सीधा, हाथ आगे · 15 सेकंड"),
+                LabIntent.Kind.TAPPING to t("Right hand, then left · 10 s each", "दायाँ हाथ, फिर बायाँ · 10-10 सेकंड"),
+                LabIntent.Kind.REACTION to t("Tap when the circle turns green · 5 times", "गोला हरा हो तो टैप करें · 5 बार"))
+            for ((k, how) in main) c.add(checkRow(k, how, isNew = k != LabIntent.Kind.FINGER_PULSE), 12)
+            c.add(K.heading(activity, t("More checks", "और जाँचें"), 18f), 22)
+            for (k in listOf(LabIntent.Kind.BREATHING, LabIntent.Kind.SIT_TO_STAND, LabIntent.Kind.NEAR_VISION, LabIntent.Kind.FACE_PULSE)) {
+                val ch = Catalog.byKind(k) ?: continue
+                c.add(checkRow(k, t(ch.howEn, ch.howHi), false), 12)
             }
             disclaimer(c)
-            val road = c.card(t("Researched, not offered yet", "शोध हुआ, अभी उपलब्ध नहीं"), color = 0xFFEEF3F9.toInt())
+            val road = c.card(t("Researched, not offered yet", "शोध हुआ, अभी उपलब्ध नहीं"), color = Color.WHITE)
             road.text(t("Heart rhythm (AFib) from the camera, hearing (digits in noise, like WHO's hearWHO), oxygen level, anaemia from a nail photo, cough sounds.",
                 "कैमरा से दिल की लय (AFib), सुनने की जाँच (WHO hearWHO जैसी), ऑक्सीजन, नाख़ून की फ़ोटो से ख़ून की कमी, खाँसी की आवाज़।"), 15f)
             road.muted(t("These look for illness, so they need clinical studies and approval as medical device software (CDSCO in India, FDA in the US) before Healix can offer them.",
                 "ये बीमारी पहचानने के लिए हैं, इसलिए Healix में आने से पहले इन्हें क्लिनिकल अध्ययन और मेडिकल डिवाइस सॉफ़्टवेयर की मंज़ूरी चाहिए (भारत में CDSCO, अमेरिका में FDA)।"))
         }
         onMenu = true
-        if (!inline) backIcon.visibility = View.INVISIBLE
+        if (!inline) { backIcon.visibility = View.INVISIBLE; headerBar?.visibility = View.GONE }
+    }
+
+    /** One check as a white card: tinted tile, name (and NEW), how to do it, last result. */
+    private fun checkRow(k: LabIntent.Kind, how: String, isNew: Boolean): View {
+        val ch = Catalog.byKind(k)!!
+        val (fg, bg) = K.tint(ch.key)
+        val row = K.row(activity)
+        row.background = K.card(activity, 20)
+        row.setPadding(dp(14), dp(14), dp(14), dp(14))
+        row.addView(K.tile(activity, if (k == LabIntent.Kind.FINGER_PULSE) Ic.HEART_PULSE else ch.icon, fg, bg, 48, 24, 14))
+        val tc = K.column(activity)
+        tc.setPadding(dp(14), 0, dp(8), 0)
+        val nameRow = K.row(activity)
+        val shortName = when (k) {
+            LabIntent.Kind.FINGER_PULSE -> t("Heart rate", "धड़कन")
+            LabIntent.Kind.WALK_TEST -> t("Walk test", "चलने की जाँच")
+            LabIntent.Kind.TAPPING -> t("Finger tapping", "उँगली की रफ़्तार")
+            else -> t(ch.en, ch.hi)
+        }
+        nameRow.addView(K.text(activity, shortName, 16f, Fx.INK, bold = true))
+        if (isNew) nameRow.addView(K.badge(activity, t("NEW", "नई")), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        tc.addView(nameRow)
+        tc.addView(K.text(activity, how, 13f, Fx.SUB), K.lp(top = dp(3)))
+        val last = LabStore.last(activity, ch.key)
+        if (last != null) tc.addView(K.text(activity, t("Last: ", "पिछली बार: ") + last.text + " · " + K.ago(last.at, hindi), 13f, Fx.GOOD, bold = true), K.lp(top = dp(3)))
+        else tc.addView(K.text(activity, t("Not done yet", "अभी नहीं की"), 13f, Fx.SUB, bold = true), K.lp(top = dp(3)))
+        row.addView(tc, K.weight())
+        row.addView(IconView(activity, Ic.CHEVRON, 0xFF9AA8BA.toInt()), LinearLayout.LayoutParams(dp(20), dp(20)))
+        row.contentDescription = shortName
+        Fx.pressable(row)
+        row.setOnClickListener { showIntro(k) }
+        return row
     }
 
     // --- instructions ----------------------------------------------------------
@@ -347,6 +380,108 @@ class LabScreen(
 
     // --- running views -----------------------------------------------------------
 
+    /**
+     * The balance and hand-steadiness screen from the design: a ring that empties as the
+     * seconds count down, the instruction, a live "sway right now" target, and Stop.
+     */
+    private inner class StillView(title: String, private val balance: Boolean, private val length: Double) {
+        private val ring = RingTimer(activity)
+        private val number = K.heading(activity, "3", 72f)
+        private val unit = K.text(activity, "", 15f, Fx.SUB, bold = true)
+        private val target = SwayTarget(activity)
+        private val swayLabel = K.text(activity, t("Low · you're steady", "कम · आप स्थिर हैं"), 17f, Fx.GOOD, bold = true)
+        private val xs = ArrayDeque<Double>(); private val ys = ArrayDeque<Double>()
+
+        init {
+            onMenu = false
+            header(title)
+            val chip = K.row(activity)
+            chip.background = Ui.rounded(Fx.GOOD_BG, 14, activity)
+            chip.setPadding(dp(10), dp(6), dp(10), dp(6))
+            chip.addView(IconView(activity, Ic.SPEAKER, Fx.GOOD), LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) })
+            chip.addView(K.text(activity, t("Beeps on", "बीप चालू"), 12f, Fx.GOOD, bold = true))
+            headRight.addView(chip)
+            content.removeAllViews()
+            val root = K.column(activity)
+            root.setPadding(dp(20), dp(8), dp(20), dp(24))
+            val ringBox = FrameLayout(activity)
+            ringBox.addView(ring, FrameLayout.LayoutParams(dp(248), dp(248), Gravity.CENTER))
+            val mid = K.column(activity)
+            mid.setGravity(Gravity.CENTER)
+            number.gravity = Gravity.CENTER
+            unit.gravity = Gravity.CENTER
+            mid.addView(number)
+            mid.addView(unit, K.lp(top = dp(2)))
+            ringBox.addView(mid, FrameLayout.LayoutParams(dp(248), dp(248), Gravity.CENTER))
+            root.addView(ringBox, K.lp(h = dp(248), top = dp(18)))
+            val h = K.heading(activity, if (balance) t("Stand still, feet together", "पैर मिलाकर स्थिर खड़े रहें") else t("Hold your arm out, still", "हाथ आगे करके स्थिर रखें"), 22f)
+            h.gravity = Gravity.CENTER
+            root.addView(h, K.lp(top = dp(22)))
+            val sub = K.text(activity, if (balance) t("Keep the phone pressed to your chest. Look straight ahead.", "फ़ोन छाती से दबाकर रखें। सीधे सामने देखें।")
+                else t("Phone flat in your hand, screen up. Keep your arm straight.", "फ़ोन हथेली पर सपाट, स्क्रीन ऊपर। हाथ सीधा रखें।"), 15f, Fx.SUB)
+            sub.gravity = Gravity.CENTER
+            root.addView(sub, K.lp(top = dp(8)))
+            val box = K.row(activity)
+            box.background = Ui.rounded(Fx.CANVAS, 18, activity)
+            box.setPadding(dp(16), dp(14), dp(16), dp(14))
+            box.addView(target, LinearLayout.LayoutParams(dp(64), dp(64)))
+            val w = K.column(activity)
+            w.setPadding(dp(16), 0, 0, 0)
+            w.addView(K.text(activity, if (balance) t("Sway right now", "अभी का हिलना") else t("Shake right now", "अभी का कंपन"), 13f, Fx.SUB, bold = true))
+            w.addView(swayLabel, K.lp(top = dp(3)))
+            box.addView(w, K.weight())
+            root.addView(box, K.lp(top = dp(22)))
+            val chips = K.row(activity)
+            for ((ic, label) in if (balance) listOf(Ic.CHECK to t("Phone at chest", "फ़ोन छाती पर"), Ic.CHECK to t("Next to a wall", "दीवार के पास"))
+                                else listOf(Ic.CHECK to t("Arm straight", "हाथ सीधा"), Ic.CHECK to t("Phone flat", "फ़ोन सपाट"))) {
+                val c = K.row(activity, Gravity.CENTER)
+                c.background = Ui.rounded(Color.WHITE, 12, activity, Fx.GLASS_LINE)
+                c.addView(IconView(activity, ic, Fx.TEAL), LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) })
+                c.addView(K.text(activity, label, 13f, Fx.SUB2, bold = true))
+                chips.addView(c, K.weight(h = dp(36), start = if (chips.childCount > 0) dp(8) else 0))
+            }
+            root.addView(chips, K.lp(top = dp(12)))
+            val note = K.text(activity, if (balance) t("Feel unsteady? Hold the wall and tap Stop.", "डगमगा रहे हैं? दीवार पकड़ें और रोकें दबाएँ।")
+                else t("Arm tired? Lower it and tap Stop.", "हाथ थक गया? नीचे करें और रोकें दबाएँ।"), 13f, Fx.SUB)
+            note.gravity = Gravity.CENTER
+            root.addView(note, K.lp(top = dp(22)))
+            root.addView(K.secondary(activity, t("Stop", "रोकें"), Ic.STOP) { stop(); showMenu() }, K.lp(h = dp(56), top = dp(12)))
+            val sv = ScrollView(activity)
+            sv.addView(root)
+            content.addView(sv)
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            ring.fraction = 1f
+        }
+
+        fun count(n: Int, label: String) { number.text = "$n"; unit.text = label }
+
+        fun progress(done: Float, left: Int) {
+            ring.fraction = 1f - done.coerceIn(0f, 1f)
+            number.text = "$left"
+            unit.text = t("seconds left", "सेकंड बाक़ी")
+        }
+
+        /** Live sway: the spread of the last second of side-to-side readings. */
+        fun feed(x: Double, y: Double) {
+            xs.addLast(x); ys.addLast(y)
+            while (xs.size > 60) { xs.removeFirst(); ys.removeFirst() }
+            if (xs.size < 10 || xs.size % 4 != 0) return
+            val mx = xs.average(); val my = ys.average()
+            val dx = x - mx; val dy = y - my
+            var v = 0.0
+            for (i in xs.indices) { val a = xs.elementAt(i) - mx; val b = ys.elementAt(i) - my; v += a * a + b * b }
+            val sd = Math.sqrt(v / xs.size)
+            target.move((dx / 0.6).toFloat(), (dy / 0.6).toFloat())
+            val (label, color) = when {
+                sd < 0.08 -> (if (balance) t("Low · you're steady", "कम · आप स्थिर हैं") else t("Low · very steady", "कम · बहुत स्थिर")) to Fx.GOOD
+                sd < 0.25 -> t("Some movement", "थोड़ी हलचल") to Fx.WATCH
+                else -> t("A lot of movement", "बहुत हलचल") to Fx.URGENT
+            }
+            swayLabel.text = label
+            swayLabel.setTextColor(color)
+        }
+    }
+
     /** Big number, status line, live wave and progress, plus a Stop button. */
     private inner class RunView(title: String, withPreview: Boolean) {
         val root = LinearLayout(activity)
@@ -357,7 +492,7 @@ class LabScreen(
 
         init {
             onMenu = false
-            titleView.text = title
+            header(title)
             root.orientation = LinearLayout.VERTICAL
             root.setGravity(Gravity.CENTER_HORIZONTAL)
             root.setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -370,10 +505,10 @@ class LabScreen(
                 root.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
                 preview = tv
             }
-            big.textSize = 56f
-            big.setTextColor(Ui.NAVY)
+            big.textSize = 64f
+            big.setTextColor(Fx.INK)
             big.gravity = Gravity.CENTER
-            big.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            big.typeface = Type.heading(activity)
             root.addView(big)
             status.textSize = 17f
             status.setTextColor(Ui.TEXT)
@@ -381,14 +516,8 @@ class LabScreen(
             status.setPadding(dp(8), dp(6), dp(8), dp(12))
             root.addView(status)
             root.addView(wave, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
-            val stopB = TextView(activity)
-            stopB.text = t("Stop", "रोकें")
-            stopB.textSize = 17f
-            stopB.gravity = Gravity.CENTER
-            stopB.setTextColor(Ui.DANGER)
-            stopB.background = Ui.rounded(Color.WHITE, 26, activity, Ui.DANGER)
-            stopB.setOnClickListener { stop(); showMenu() }
-            root.addView(stopB, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(20) })
+            val stopB = K.secondary(activity, t("Stop", "रोकें"), Ic.STOP) { stop(); showMenu() }
+            root.addView(stopB, K.lp(h = dp(56), top = dp(20)))
             content.removeAllViews()
             val sv = ScrollView(activity)
             sv.addView(root)
@@ -716,13 +845,12 @@ class LabScreen(
         val balance = kind == LabIntent.Kind.BALANCE
         val title = if (balance) t("Balance", "संतुलन") else t("Hand steadiness", "हाथ की स्थिरता")
         val length = if (balance) 20.0 else 15.0
-        val rv = RunView(title, withPreview = false)
+        val rv = StillView(title, balance, length)
         val ts = ArrayList<Double>(1500); val xs = ArrayList<Double>(1500); val ys = ArrayList<Double>(1500); val zs = ArrayList<Double>(1500)
         var goAt = -1.0
         var lastBeep = 0
         var finished = false
-        rv.big.text = "3"
-        rv.status.text = if (balance) t("Feet together, phone to your chest…", "पैर मिलाएँ, फ़ोन छाती से लगाएँ…") else t("Arm out straight, phone flat…", "हाथ सीधा, फ़ोन सपाट…")
+        rv.count(3, t("get ready", "तैयार हो जाइए"))
         onBusy(true, t("Lab agent: measuring", "लैब एजेंट: माप रहा है"))
         var motion: Motion? = null
         fun finish() {
@@ -772,16 +900,16 @@ class LabScreen(
             if (finished) return@Motion
             if (goAt < 0) {
                 val sec = tt.toInt()
-                if (sec in 1..3 && sec > lastBeep) { lastBeep = sec; beep(); rv.big.text = "${4 - sec}" }
-                if (tt >= 4.0) { goAt = tt; beep(long = true); rv.status.text = t("Hold still…", "स्थिर रहें…") }
+                if (sec in 1..3 && sec > lastBeep) { lastBeep = sec; beep(); rv.count(4 - sec, t("get ready", "तैयार हो जाइए")) }
+                if (tt >= 4.0) { goAt = tt; beep(long = true); rv.count(length.toInt(), t("seconds left", "सेकंड बाक़ी")) }
                 return@Motion
             }
             val el = tt - goAt
             ts += el; xs += x; ys += y; zs += z
             live.addLast(Math.sqrt(x * x + y * y + z * z)); while (live.size > 200) live.removeFirst()
+            rv.feed(x, y)
             if (ts.size % 3 == 0) {
-                rv.wave.values = Range01.scale(live.toDoubleArray()); rv.wave.progress = (el / length).toFloat(); rv.wave.invalidate()
-                rv.big.text = "${(length - el).toInt().coerceAtLeast(0)}"
+                rv.progress((el / length).toFloat(), (length - el).toInt().coerceAtLeast(0))
             }
             if (el >= length) finish()
         }
@@ -797,7 +925,7 @@ class LabScreen(
         onBusy(true, t("Lab agent: counting taps", "लैब एजेंट: टैप गिन रहा है"))
         fun hand(i: Int) {
             onMenu = false
-            titleView.text = title
+            header(title)
             content.removeAllViews()
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             val root = LinearLayout(activity)
@@ -878,71 +1006,121 @@ class LabScreen(
     private fun runReaction() {
         val title = t("Reaction time", "प्रतिक्रिया समय")
         onMenu = false
-        titleView.text = title
+        header(title)
         content.removeAllViews()
         onBusy(true, t("Lab agent: timing reactions", "लैब एजेंट: प्रतिक्रिया माप रहा है"))
-        val root = LinearLayout(activity)
-        root.orientation = LinearLayout.VERTICAL
-        root.setGravity(Gravity.CENTER_HORIZONTAL)
-        root.setPadding(dp(16), dp(24), dp(16), dp(16))
-        val msg = W.text(activity, t("Tap the circle to begin", "शुरू करने के लिए गोला टैप करें"), 19f, Fx.NAVY, medium = true)
-        msg.gravity = Gravity.CENTER
-        root.addView(msg)
-        val circle = View(activity)
-        val bg = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(0xFFCBD5E1.toInt()) }
-        circle.background = bg
-        root.addView(circle, LinearLayout.LayoutParams(dp(220), dp(220)).apply { topMargin = dp(30) })
-        val count = W.text(activity, "", 15f, Fx.SUB)
-        count.gravity = Gravity.CENTER
-        count.setPadding(0, dp(18), 0, 0)
-        root.addView(count)
+        val tryLabel = K.text(activity, "", 13f, Fx.SUB, bold = true)
+        headRight.addView(tryLabel)
+        val root = K.column(activity)
+        root.setPadding(dp(20), dp(10), dp(20), dp(24))
+        val h = K.heading(activity, t("Tap when the circle turns green", "गोला हरा हो तो टैप करें"), 22f)
+        h.gravity = Gravity.CENTER
+        root.addView(h, K.lp(top = dp(10)))
+        val sub = K.text(activity, t("Hold the phone in one hand. Tap with the thumb of the same hand.", "फ़ोन एक हाथ में पकड़ें। उसी हाथ के अँगूठे से टैप करें।"), 15f, Fx.SUB)
+        sub.gravity = Gravity.CENTER
+        root.addView(sub, K.lp(top = dp(6)))
+        val circle = K.column(activity)
+        circle.setGravity(Gravity.CENTER)
+        val face = GradientDrawable().apply { setShape(GradientDrawable.OVAL) }
+        circle.background = face
+        val bigT = K.heading(activity, "", 40f, Color.WHITE).apply { gravity = Gravity.CENTER }
+        val subT = K.text(activity, "", 15f, Color.WHITE, bold = true).apply { gravity = Gravity.CENTER }
+        circle.addView(bigT)
+        circle.addView(subT, K.lp(top = dp(6)))
+        val holder = FrameLayout(activity)
+        holder.addView(circle, FrameLayout.LayoutParams(dp(260), dp(260), Gravity.CENTER))
+        root.addView(holder, K.lp(h = dp(260), top = dp(28)))
+        val slots = K.row(activity)
+        val slotViews = ArrayList<Pair<LinearLayout, TextView>>()
+        for (i in 0 until 5) {
+            val sl = K.column(activity)
+            sl.setGravity(Gravity.CENTER)
+            sl.addView(K.text(activity, t("Try ${i + 1}", "${i + 1}"), 11f, Fx.SUB, bold = true).apply { gravity = Gravity.CENTER })
+            val ms = K.text(activity, "—", 15f, Fx.SUB, bold = true).apply { gravity = Gravity.CENTER }
+            sl.addView(ms, K.lp(top = dp(2)))
+            slots.addView(sl, K.weight(h = dp(62), start = if (i > 0) dp(8) else 0))
+            slotViews += sl to ms
+        }
+        root.addView(slots, K.lp(top = dp(30)))
+        val foot = K.row(activity)
+        foot.addView(K.text(activity, t("Times in milliseconds", "समय मिलीसेकंड में"), 13f, Fx.SUB), K.weight())
+        val avg = K.text(activity, t("No tries yet", "अभी कोई कोशिश नहीं"), 13f, Fx.INK, bold = true)
+        foot.addView(avg)
+        root.addView(foot, K.lp(top = dp(10)))
+        val buttons = K.column(activity)
+        root.addView(buttons, K.lp(top = dp(24)))
         content.addView(ScrollView(activity).apply { addView(root) })
+
         val results = ArrayList<Long>()
         var greenAt = 0L
-        var waiting = false
-        var over = false
+        var phase = "start"   // start, wait, go, early, done
         val rnd = java.util.Random()
-        val goGreen = Runnable { if (!over && waiting) { greenAt = System.nanoTime(); bg.setColor(Fx.LEAF); msg.text = t("Tap now!", "अभी टैप करें!") } }
-        fun arm() {
-            waiting = true; greenAt = 0L
-            bg.setColor(0xFFCBD5E1.toInt())
-            msg.text = t("Wait for green…", "हरे का इंतज़ार करें…")
-            main.postDelayed(goGreen, (1500 + rnd.nextInt(2500)).toLong())
-        }
-        circle.setOnTouchListener { _, ev ->
-            if (ev.actionMasked != android.view.MotionEvent.ACTION_DOWN || over) return@setOnTouchListener true
-            if (!waiting) { arm(); return@setOnTouchListener true }
-            if (greenAt == 0L) {
-                main.removeCallbacks(goGreen)
-                msg.text = t("Too soon. Wait for green.", "बहुत जल्दी। हरे का इंतज़ार करें।")
-                bg.setColor(Fx.WATCH_BG)
-                main.postDelayed({ if (!over) arm() }, 900)
-                return@setOnTouchListener true
+        fun paint() {
+            val (bg, ring, big, small, smallColor) = when (phase) {
+                "go" -> listOf(0xFF13794A.toInt(), 0xFFBFE8D3.toInt(), t("Tap!", "टैप!"), t("It is green", "हरा हो गया"), Color.WHITE)
+                "early" -> listOf(Fx.AMBER, 0xFFF3DDB8.toInt(), t("Too soon", "बहुत जल्दी"), t("Tap to try again", "फिर से टैप करें"), Fx.AMBER_BG)
+                "done" -> listOf(Fx.TEAL, 0xFFBFE8D3.toInt(), t("Done", "हो गया"), t("All 5 tries", "पाँचों कोशिशें"), Fx.GOOD_BG)
+                "start" -> listOf(Fx.NAVY, 0xFFD5DFEC.toInt(), t("Start", "शुरू"), t("Tap to begin", "शुरू करने को टैप करें"), Fx.HERO_SUB)
+                else -> listOf(Fx.NAVY, 0xFFD5DFEC.toInt(), t("Wait…", "रुकें…"), t("Get ready", "तैयार रहें"), Fx.HERO_SUB)
             }
-            val ms = (System.nanoTime() - greenAt) / 1_000_000
-            results += ms
-            waiting = false
-            count.text = t("${results.size} of 5 · last ${ms} ms", "5 में से ${results.size} · पिछला ${ms} ms")
-            bg.setColor(0xFFCBD5E1.toInt())
-            if (results.size >= 5) {
-                over = true
+            face.setColor(bg as Int); face.setStroke(dp(10), ring as Int)
+            bigT.text = big as String; subT.text = small as String; subT.setTextColor(smallColor as Int)
+            circle.contentDescription = big + ". " + small
+            tryLabel.text = if (phase == "done") t("5 of 5", "5 में से 5") else t("Try ${minOf(results.size + 1, 5)} of 5", "5 में से ${minOf(results.size + 1, 5)}")
+            slotViews.forEachIndexed { i, (sl, ms) ->
+                val has = i < results.size
+                sl.background = Ui.rounded(if (has) Fx.GOOD_BG else if (i == results.size && phase != "done") Fx.INFO_BG else Fx.CANVAS, 14, activity)
+                ms.text = if (has) results[i].toString() else "—"
+                ms.setTextColor(if (has) Fx.GOOD else Fx.SUB)
+            }
+            avg.text = if (results.isEmpty()) t("No tries yet", "अभी कोई कोशिश नहीं") else t("Average ${results.sum() / results.size} ms", "औसत ${results.sum() / results.size} ms")
+        }
+        val goGreen = Runnable { if (phase == "wait") { greenAt = System.nanoTime(); phase = "go"; paint() } }
+        fun arm() {
+            phase = "wait"; greenAt = 0L; paint()
+            main.postDelayed(goGreen, (1200 + rnd.nextInt(1800)).toLong())
+        }
+        fun restart() {
+            main.removeCallbacks(goGreen); results.clear(); buttons.removeAllViews(); phase = "start"; paint()
+            stopRun = { phase = "done"; main.removeCallbacks(goGreen) }
+            onBusy(true, t("Lab agent: timing reactions", "लैब एजेंट: प्रतिक्रिया माप रहा है"))
+        }
+        fun finished() {
+            phase = "done"; paint()
+            stopRun = null
+            stop()
+            buttons.removeAllViews()
+            buttons.addView(K.primary(activity, t("Save result", "नतीजा सेव करें")) {
                 val med = Mobility.reaction(results)
-                stopRun = null
-                stop()
-                if (med == null) { showResult(title, null, null, Quality.POOR, t("Not enough valid tries. Try again.", "पर्याप्त सही कोशिशें नहीं। फिर करें।"), DoubleArray(0), LabIntent.Kind.REACTION, null); return@setOnTouchListener true }
+                if (med == null) { showResult(title, null, null, Quality.POOR, t("Not enough valid tries. Try again.", "पर्याप्त सही कोशिशें नहीं। फिर करें।"), DoubleArray(0), LabIntent.Kind.REACTION, null); return@primary }
                 val before = previous("reaction")
                 LabStore.add(activity, "reaction", med.toDouble(), "$med ms")
                 val note = (Mobility.compare(med.toDouble(), before, true, hindi) ?: t("Most adults react in about 200 to 350 ms on a phone screen; it slows a little with age. Compare with your own results over time.",
                     "ज़्यादातर बड़े फ़ोन स्क्रीन पर लगभग 200 से 350 ms में प्रतिक्रिया देते हैं; उम्र के साथ थोड़ा धीमा होता है। समय के साथ अपने नतीजों से तुलना करें।")) +
                     "\n\n" + t("Reaction time slows with tiredness, poor sleep, alcohol and some medicines.", "थकान, कम नींद, शराब और कुछ दवाओं से प्रतिक्रिया धीमी होती है।")
                 showResult(title, "$med ms", t("middle of 5 tries", "5 कोशिशों का बीच का"), Quality.GOOD, note, DoubleArray(0), LabIntent.Kind.REACTION, null)
-            } else {
-                msg.text = t("Good. Tap to go again.", "बढ़िया। फिर से टैप करें।")
+            }, K.lp(h = dp(56)))
+            buttons.addView(K.secondary(activity, t("Start again", "फिर से शुरू"), height = 52) { restart() }, K.lp(h = dp(52), top = dp(12)))
+        }
+        circle.setOnTouchListener { _, ev ->
+            if (ev.actionMasked != android.view.MotionEvent.ACTION_DOWN) return@setOnTouchListener true
+            when (phase) {
+                "start", "early" -> arm()
+                "wait" -> { main.removeCallbacks(goGreen); phase = "early"; paint() }
+                "go" -> {
+                    val ms = (System.nanoTime() - greenAt) / 1_000_000
+                    results += ms
+                    it_haptic(circle)
+                    if (results.size >= 5) finished() else arm()
+                }
             }
             true
         }
-        stopRun = { over = true; main.removeCallbacks(goGreen) }
+        paint()
+        stopRun = { phase = "done"; main.removeCallbacks(goGreen) }
     }
+
+    private fun it_haptic(v: View) { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
 
     // --- near vision ---------------------------------------------------------------------
 
@@ -1145,5 +1323,38 @@ class TumblingE(context: Context) : View(context) {
         canvas.drawRect(x0, y0, x0 + u, y0 + s, p)                 // the spine
         for (row in intArrayOf(0, 2, 4)) canvas.drawRect(x0, y0 + row * u, x0 + s, y0 + (row + 1) * u, p)   // three arms
         canvas.restore()
+    }
+}
+
+/** A countdown ring: a grey track and a teal arc that empties clockwise from the top. */
+class RingTimer(context: Context) : View(context) {
+    var fraction = 1f
+        set(v) { field = v; invalidate() }
+    private val d = resources.displayMetrics.density
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14 * d; color = 0xFFE6ECF4.toInt() }
+    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14 * d; color = Fx.TEAL; strokeCap = Paint.Cap.ROUND }
+    override fun onDraw(c: Canvas) {
+        val m = 8 * d
+        val r = android.graphics.RectF(m, m, width - m, height - m)
+        c.drawArc(r, 0f, 360f, false, track)
+        if (fraction > 0f) c.drawArc(r, -90f, 360f * fraction, false, arc)
+    }
+}
+
+/** "Sway right now": two rings and a dot that moves with the phone. */
+class SwayTarget(context: Context) : View(context) {
+    private var dx = 0f
+    private var dy = 0f
+    private val d = resources.displayMetrics.density
+    private val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; color = 0xFFCBD6E4.toInt() }
+    private val innerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Fx.GOOD_BG }
+    private val innerLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d; color = 0xFF9FD9C8.toInt() }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Fx.TEAL }
+    fun move(x: Float, y: Float) { dx = x.coerceIn(-1f, 1f); dy = y.coerceIn(-1f, 1f); invalidate() }
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) / 2f - d
+        c.drawCircle(cx, cy, r, outer)
+        c.drawCircle(cx, cy, r - 16 * d, innerFill); c.drawCircle(cx, cy, r - 16 * d, innerLine)
+        c.drawCircle(cx + dx * (r - 6 * d), cy + dy * (r - 6 * d), 5 * d, dot)
     }
 }

@@ -1,13 +1,37 @@
 <p align="center"><img src="docs/healix-banner.png" alt="Healix: offline health companion for Android. Your Health. Our Care." width="100%"></p>
 
-# Healix v0.6: offline health app for Android
+# Healix v0.7: offline health app for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.6 installs over earlier versions (same package, com.sahayak.health, and the same
+v0.7 installs over earlier versions (same package, com.sahayak.health, and the same
 test key), so your imported model and settings stay.
 
-## What's new in v0.6
+## What's new in v0.7
+- **Fixed: Healix closed straight after opening.** The Checks screen used its back arrow
+  before the arrow was created. That and five other parts set up in the wrong order are fixed.
+  If Healix ever closes by itself again, Home shows a card to copy the details (kept on the
+  phone only).
+- **The new Healix design.** Every screen follows the Healix design canvas: navy and white,
+  Poppins headings and Inter text (both inside the APK, SIL Open Font License), the design's
+  line icons, and the tab order Home, Checks, Ask, Record.
+  - **Welcome and setup:** five pages, ending with language (English or हिंदी) and age group.
+  - **Home:** getting-ready bar, SOS, "How are you feeling today?" with quick symptom chips,
+    the Ask bar, six quick checks with their last result, and today's medicine reminders with
+    a Taken button.
+  - **Symptom check:** full-screen questions with a progress bar, "Warning sign question",
+    Yes / No / Not sure, then "Your result" (level card with circle, triangle or square, what
+    to do now, watch for, note for the doctor with Copy and Share) or the red "Get emergency
+    help now" page with Call 112. SOS opens the same red page.
+  - **Checks:** the six checks as cards with NEW badges and last results, plus more checks.
+    Balance and hand steadiness show a countdown ring and a live sway target; reaction time
+    shows the big circle and five tries.
+  - **Ask:** white header with SOS, navy bubbles for you, white bubbles for Healix, and the
+    symptom check as a compact card in the chat.
+  - **My record:** copy a summary for the doctor, each check with its change and a small
+    trend line, symptom checks, medicine days taken this week, and steps this week.
+
+## What came in v0.6
 - **A focused health app.** Four tabs: **Home** (how you feel today, quick checks, your latest
   results), **Checks** (phone-sensor health checks), **Record** (every result over time) and
   **Ask** (the assistant). Opening other apps, calls, WhatsApp and clock questions are gone,
@@ -145,8 +169,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.6.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.6.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.7.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.7.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -219,7 +243,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.6.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.7.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

@@ -16,7 +16,8 @@ import android.widget.FrameLayout
  */
 enum class Ic {
     MIC, SEND, STOP, PLUS, CLOSE, BACK, CHEVRON, GEAR, HEART, PULSE, LUNGS, WALK, CHAIR, BALANCE, HAND, TAP, BOLT, EYE,
-    FACE, CROSS, CHART, CLOCK, PILL, DUMBBELL, CAMERA, LOCK, ALERT, CHECK, COPY, INFO, SHIELD, CHAT, HOME, SPEAKER, SPARK, PHONE
+    FACE, CROSS, CHART, CLOCK, PILL, DUMBBELL, CAMERA, LOCK, ALERT, CHECK, COPY, INFO, SHIELD, CHAT, HOME, SPEAKER, SPARK, PHONE,
+    HEART_PULSE, STETHO, SLIDERS, CLIPBOARD, FILE, ARROW, SHARE, PIN, USERS
 }
 
 class IconView(context: Context, var icon: Ic, color: Int = Fx.INDIGO) : View(context) {
@@ -59,7 +60,54 @@ object Icons {
         return p
     }
 
+    /** Icons from Arav's design, as SVG data (see [Svg]). */
+    private val SPECS: Map<Ic, String> = mapOf(
+        Ic.HEART to "p:M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
+        Ic.HEART_PULSE to "p:M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z|p:M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27",
+        Ic.PULSE to "p:M22 12h-4l-3 9L9 3l-3 9H2",
+        Ic.WALK to "c:13,4,2|p:m7 21 3-6 3 2v5M8 11l2-4 4 1 3 3M10 7 7 9v3",
+        Ic.BALANCE to "c:12,4.5,2|p:m9 21 3-7 3 7M5 9l7 2 7-2M12 11v3",
+        Ic.HAND to "p:M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8|p:M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
+        Ic.TAP to "p:M10 9.5V4a2 2 0 0 0-4 0v10|p:M18 11v-1a2 2 0 0 0-4 0M14 10V9a2 2 0 0 0-4 0v1M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
+        Ic.BOLT to "p:M13 2 3 14h9l-1 8 10-12h-9l1-8z",
+        Ic.PILL to "p:m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z|p:m8.5 8.5 7 7",
+        Ic.CHAT to "p:M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+        Ic.MIC to "r:9,2,6,12,3|p:M19 10v1a7 7 0 0 1-14 0v-1M12 18v4",
+        Ic.HOME to "p:M3 10.5 12 3l9 7.5|p:M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5",
+        Ic.CLIPBOARD to "r:8,2,8,4,1|p:M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4",
+        Ic.CLOSE to "p:M18 6 6 18M6 6l12 12",
+        Ic.SPEAKER to "p:M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14",
+        Ic.CHECK to "p:M20 6 9 17l-5-5",
+        Ic.STOP to "f:r:5,5,14,14,2",
+        Ic.INFO to "c:12,12,10|p:M12 16v-4M12 8h.01",
+        Ic.CHEVRON to "p:m9 18 6-6-6-6",
+        Ic.PHONE to "p:M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z",
+        Ic.PIN to "p:M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z|c:12,10,3",
+        Ic.USERS to "c:9,7,4|p:M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85",
+        Ic.SLIDERS to "p:M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+        Ic.STETHO to "p:M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1|p:M8 15a6 6 0 0 0 12 0v-3|c:20,10,2",
+        Ic.ARROW to "p:M5 12h14M12 5l7 7-7 7",
+        Ic.BACK to "p:M19 12H5M12 19l-7-7 7-7",
+        Ic.COPY to "r:9,9,13,13,2|p:M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1",
+        Ic.ALERT to "p:m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3|p:M12 9v4M12 17h.01",
+        Ic.FILE to "p:M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z|p:M14 2v4a2 2 0 0 0 2 2h4M10 13H8M16 17H8",
+        Ic.SHARE to "p:m22 2-7 20-4-9-9-4Z|p:M22 2 11 13",
+        Ic.PLUS to "p:M12 5v14M5 12h14",
+        Ic.SEND to "p:m5 12 7-7 7 7|p:M12 19V5",
+        Ic.EYE to "p:M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z|c:12,12,3",
+        Ic.CAMERA to "p:M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z|c:12,13,3",
+        Ic.LOCK to "r:3,11,18,11,2|p:M7 11V7a5 5 0 0 1 10 0v4",
+        Ic.CLOCK to "c:12,12,10|p:M12 6v6l4 2",
+        Ic.CHART to "p:M3 3v18h18|p:m19 9-5 5-4-4-3 3",
+        Ic.SHIELD to "p:M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10|p:m9 12 2 2 4-4"
+    )
+
     fun draw(c: Canvas, ic: Ic, p: Paint, fill: Paint) {
+        val spec = SPECS[ic]
+        if (spec != null) {
+            for (sh in Svg.shapes(spec)) c.drawPath(sh.path, if (sh.filled) fill else p)
+            return
+        }
         when (ic) {
             Ic.MIC -> {
                 c.drawRoundRect(RectF(9f, 3f, 15f, 14f), 3f, 3f, p)
@@ -165,6 +213,7 @@ object Icons {
             Ic.SPEAKER -> { c.drawPath(path(3f, 9.5f, 7f, 9.5f, 12f, 5f, 12f, 19f, 7f, 14.5f, 3f, 14.5f, 3f, 9.5f), p); val a = Path(); a.addArc(RectF(11f, 7.5f, 19f, 16.5f), -50f, 100f); c.drawPath(a, p) }
             Ic.SPARK -> c.drawPath(path(12f, 2.5f, 14f, 10f, 21.5f, 12f, 14f, 14f, 12f, 21.5f, 10f, 14f, 2.5f, 12f, 10f, 10f, 12f, 2.5f), p)
             Ic.PHONE -> { val h = Path(); h.moveTo(5f, 3.5f); h.lineTo(9f, 3.5f); h.lineTo(10.5f, 8f); h.lineTo(8f, 9.5f); h.cubicTo(9.2f, 12f, 12f, 14.8f, 14.5f, 16f); h.lineTo(16f, 13.5f); h.lineTo(20.5f, 15f); h.lineTo(20.5f, 19f); h.cubicTo(20.5f, 20f, 19.5f, 21f, 18.5f, 20.8f); h.cubicTo(10.5f, 20f, 4f, 13.5f, 3.2f, 5.5f); h.cubicTo(3f, 4.5f, 4f, 3.5f, 5f, 3.5f); c.drawPath(h, p) }
+            else -> {}
         }
     }
 }

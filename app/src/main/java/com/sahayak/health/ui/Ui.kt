@@ -21,16 +21,16 @@ import android.widget.Toast
  */
 object Ui {
     // Healix theme, from the logo: deep navy, ocean blue, sky, teal and leaf green.
-    const val ACCENT = 0xFF0A74B9.toInt()      // Healix blue (white text on it passes WCAG AA)
-    const val ACCENT_LIGHT = 0xFFE5F2FB.toInt()
-    const val CARD = 0xFFF2F6FA.toInt()
-    const val TEXT = 0xFF0F1E3A.toInt()
-    const val MUTED = 0xFF55647A.toInt()
-    const val DANGER = 0xFFC0262D.toInt()
+    const val ACCENT = 0xFF1670E0.toInt()      // Healix blue (white text on it passes WCAG AA)
+    const val ACCENT_LIGHT = 0xFFE3F1FD.toInt()
+    const val CARD = 0xFFF3F6FA.toInt()
+    const val TEXT = 0xFF0A2A66.toInt()
+    const val MUTED = 0xFF4F5F78.toInt()
+    const val DANGER = 0xFFC42B2B.toInt()
     const val DANGER_LIGHT = 0xFFFDECEC.toInt()
-    const val USER_BUBBLE = 0xFFE5F2FB.toInt()
-    const val NAVY = 0xFF0B2A5B.toInt()
-    const val SAFFRON = 0xFF0E9F94.toInt()   // graph line (Healix teal)
+    const val USER_BUBBLE = 0xFF0A2A66.toInt()
+    const val NAVY = 0xFF0A2A66.toInt()
+    const val SAFFRON = 0xFF1670E0.toInt()   // graph line (Healix teal)
 
     fun dp(context: Context, v: Int): Int = (v * context.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -75,9 +75,9 @@ open class Column(val context: Context, val target: LinearLayout) {
 
     fun clear() = target.removeAllViews()
 
-    fun title(text: String): TextView = text(text, 24f, bold = true, color = Ui.TEXT)
+    fun title(text: String): TextView = text(text, 24f, color = Ui.TEXT).also { it.typeface = Type.heading(context) }
 
-    fun heading(text: String): TextView = text(text, 18f, bold = true, color = Ui.ACCENT)
+    fun heading(text: String): TextView = text(text, 17f, color = Ui.TEXT).also { it.typeface = Type.heading(context); (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(12) }
 
     fun text(text: String, sizeSp: Float = 16f, bold: Boolean = false, color: Int = Ui.TEXT): TextView {
         val t = TextView(context)
@@ -85,7 +85,7 @@ open class Column(val context: Context, val target: LinearLayout) {
         t.textSize = sizeSp
         t.setTextColor(color)
         t.setLineSpacing(0f, 1.15f)
-        if (bold) t.setTypeface(t.typeface, Typeface.BOLD)
+        t.typeface = if (bold) Type.bold(context) else Type.body(context)
         add(t)
         return t
     }
@@ -106,14 +106,16 @@ open class Column(val context: Context, val target: LinearLayout) {
         val b = Button(context)
         b.text = label
         b.setAllCaps(false)
-        b.textSize = 17f
-        b.minHeight = dp(52)
+        b.textSize = 16f
+        b.minHeight = dp(56)
         b.stateListAnimator = null
         b.elevation = 0f
-        b.setTextColor(if (primary) Color.WHITE else Ui.ACCENT)
-        b.background = if (primary) Ui.rounded(Ui.ACCENT, 26, context) else Ui.rounded(Color.WHITE, 26, context, Ui.ACCENT)
+        b.typeface = Type.bold(context)
+        b.setTextColor(if (primary) Color.WHITE else Ui.TEXT)
+        b.background = if (primary) Ui.rounded(Ui.NAVY, 16, context) else Ui.rounded(Color.WHITE, 16, context, Fx.FIELD)
+        Fx.pressable(b)
         b.setOnClickListener { onClick() }
-        add(b, 10)
+        add(b, 12)
         return b
     }
 
@@ -121,8 +123,8 @@ open class Column(val context: Context, val target: LinearLayout) {
     fun card(heading: String? = null, color: Int = Ui.CARD): Column {
         val box = LinearLayout(context)
         box.orientation = LinearLayout.VERTICAL
-        box.background = if (color == Color.WHITE) Ui.rounded(color, 20, context, 0xFFE2E9F1.toInt()) else Ui.rounded(color, 20, context)
-        box.setPadding(dp(16), dp(12), dp(16), dp(16))
+        box.background = if (color == Color.WHITE) Ui.rounded(color, 20, context, Fx.GLASS_LINE) else Ui.rounded(color, 20, context)
+        box.setPadding(dp(18), dp(14), dp(18), dp(18))
         add(box, 12)
         val c = Column(context, box)
         if (heading != null) c.heading(heading)
@@ -157,8 +159,9 @@ open class Column(val context: Context, val target: LinearLayout) {
         fun paint(sel: T) {
             options.forEachIndexed { i, (_, value) ->
                 val on = value == sel
-                views[i].setTextColor(if (on) Color.WHITE else Ui.ACCENT)
-                views[i].background = if (on) Ui.rounded(Ui.ACCENT, 18, context) else Ui.rounded(Color.WHITE, 18, context, Ui.ACCENT)
+                views[i].setTextColor(Ui.TEXT)
+                views[i].typeface = Type.bold(context)
+                views[i].background = if (on) Ui.rounded(Fx.INFO_BG, 14, context, Fx.INDIGO).also { d -> d.setStroke(dp(2), Fx.INDIGO) } else Ui.rounded(Color.WHITE, 14, context, Fx.FIELD)
             }
         }
         options.forEach { (label, value) ->
@@ -184,8 +187,8 @@ open class Column(val context: Context, val target: LinearLayout) {
             val scroll = ScrollView(context)
             val inner = LinearLayout(context)
             inner.orientation = LinearLayout.VERTICAL
-            val p = Ui.dp(context, 16)
-            inner.setPadding(p, p, p, p * 2)
+            val p = Ui.dp(context, 20)
+            inner.setPadding(p, Ui.dp(context, 8), p, p * 2)
             scroll.addView(inner)
             return scroll to Column(context, inner)
         }

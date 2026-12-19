@@ -34,6 +34,15 @@ object HealthLog {
     fun addReminder(context: Context, medicine: String, time: String, daily: Boolean) =
         append(context, "reminders.jsonl", mapOf("at" to System.currentTimeMillis(), "medicine" to medicine, "time" to time, "daily" to daily))
 
+    /** The person tapped Taken for a medicine reminder. */
+    fun addTaken(context: Context, medicine: String) =
+        append(context, "taken.jsonl", mapOf("at" to System.currentTimeMillis(), "medicine" to medicine))
+
+    /** When each medicine was marked taken (milliseconds). */
+    fun taken(context: Context, medicine: String): List<Long> = read(context, "taken.jsonl")
+        .filter { (it["medicine"] as? String ?: "").equals(medicine, ignoreCase = true) }
+        .map { (it["at"] as? Number)?.toLong() ?: 0L }
+
     fun reminders(context: Context): List<ReminderEntry> = read(context, "reminders.jsonl").map {
         ReminderEntry((it["at"] as? Number)?.toLong() ?: 0L, it["medicine"] as? String ?: "", it["time"] as? String ?: "", it["daily"] as? Boolean ?: true)
     }

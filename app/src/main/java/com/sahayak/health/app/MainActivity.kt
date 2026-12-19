@@ -22,6 +22,9 @@ import com.sahayak.health.ui.Onboarding
 import com.sahayak.health.ui.Screen
 import com.sahayak.health.ui.SetupScreen
 import com.sahayak.health.ui.SpeedScreen
+import com.sahayak.health.ui.SymptomFlow
+import com.sahayak.health.ui.Type
+import com.sahayak.health.core.SymptomCheck
 import com.sahayak.health.ui.TestsScreen
 import com.sahayak.health.ui.TrackScreen
 import com.sahayak.health.ui.Ui
@@ -29,9 +32,9 @@ import com.sahayak.health.ui.W
 import com.sahayak.health.ui.WorkoutScreen
 
 /**
- * Four tabs: Home (today), Checks (phone health checks), Record (history) and Ask (the
- * assistant, with the symptom check agent). Settings, the workout camera and the
- * walkthrough open over them.
+ * Four tabs, in the order of Arav's design: Home, Checks (phone health checks), Ask (the
+ * assistant) and Record (history). The symptom check, emergency page, settings, the
+ * workout camera and the walkthrough open over them.
  */
 class MainActivity : Activity() {
     private lateinit var chat: ChatScreen
@@ -51,6 +54,8 @@ class MainActivity : Activity() {
     private var settingsCurrent = 0
     private var inSettings = false
     private var tab = 0
+    private var symptom: SymptomFlow? = null
+    private val tabPills = ArrayList<View>()
     private val tabIcons = ArrayList<IconView>()
     private val tabLabels = ArrayList<TextView>()
     private val listener: () -> Unit = {
@@ -65,6 +70,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashNote.install(this)
         window.statusBarColor = Fx.CANVAS
         window.navigationBarColor = Color.WHITE
         @Suppress("DEPRECATION")
@@ -75,16 +81,17 @@ class MainActivity : Activity() {
         Background.visible = true
 
         chat = ChatScreen(this, { openSettings(0) }, { kind, hindi -> showTab(1); lab.hindi = hindi; lab.open(kind) }, { ex, hindi -> openWorkout(ex, hindi) })
+        chat.onSos = { openSos() }
         workout = WorkoutScreen(this, { closeWorkout() }, { text, hindi -> if (AppPrefs.speak(this)) chat.voice.speak(text, hindi) },
             { e, hindi -> chat.workoutSaved(e, hindi) })
-        lab = LabScreen(this, { showTab(0) }, { busy, line -> chat.labBusy(busy, line) }, { q -> showTab(3); chat.ask(q) })
+        lab = LabScreen(this, { showTab(0) }, { busy, line -> chat.labBusy(busy, line) }, { q -> showTab(2); chat.ask(q) })
         home = HomeScreen(this, object : HomeScreen.Actions {
-            override fun symptomCheck() { showTab(3); chat.startSymptomCheck() }
+            override fun symptomCheck(area: SymptomCheck.Area?) { openSymptomCheck(area) }
             override fun runCheck(kind: LabIntent.Kind) { openCheck(kind) }
             override fun showTab(index: Int) { this@MainActivity.showTab(index) }
             override fun settings() { openSettings(0) }
-            override fun sos() { showTab(3); chat.sos() }
-            override fun speak() { showTab(3); chat.listenNow() }
+            override fun sos() { openSos() }
+            override fun speak() { showTab(2); chat.listenNow() }
         })
         track = TrackScreen(this) { kind -> openCheck(kind) }
         setup = SetupScreen(this) { chat.voice.describe }
@@ -100,7 +107,7 @@ class MainActivity : Activity() {
         root.setBackgroundColor(Fx.CANVAS)
         root.addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(buildTabBar())
-        for (v in listOf(home.view, lab.view, track.view, chat.view)) {
+        for (v in listOf(home.view, lab.view, chat.view, track.view)) {
             pages.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             v.visibility = View.GONE
         }
@@ -112,6 +119,7 @@ class MainActivity : Activity() {
         frame.addView(onboarding.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onboarding.view.visibility = if (AppPrefs.onboarded(this)) View.GONE else View.VISIBLE
         setContentView(frame)
+        Type.watch(this)
         showTab(0, animate = false)
 
         EngineHolder.addListener(listener)
@@ -123,36 +131,42 @@ class MainActivity : Activity() {
         chat.refresh()
     }
 
+    private fun tabNames() = listOf(t("Home", "होम"), t("Checks", "जाँच"), t("Ask", "पूछें"), t("Record", "रिकॉर्ड"))
+
     private fun buildTabBar(): View {
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.addView(View(this).apply { setBackgroundColor(Fx.GLASS_LINE) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(1, dp(1) / 2 + 1)))
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setBackgroundColor(Color.WHITE)
-        bar.elevation = dp(8).toFloat()
-        bar.setPadding(0, dp(6), 0, dp(6))
-        val items = listOf(Ic.HOME to t("Home", "होम"), Ic.PULSE to t("Checks", "जाँच"), Ic.CHART to t("Record", "रिकॉर्ड"), Ic.CHAT to t("Ask", "पूछें"))
-        items.forEachIndexed { i, (icon, label) ->
+        bar.setPadding(dp(8), dp(8), dp(8), dp(12))
+        val icons = listOf(Ic.HOME, Ic.PULSE, Ic.CHAT, Ic.CLIPBOARD)
+        tabNames().forEachIndexed { i, label ->
             val cell = LinearLayout(this)
             cell.orientation = LinearLayout.VERTICAL
             cell.setGravity(Gravity.CENTER_HORIZONTAL)
-            cell.setPadding(0, dp(4), 0, dp(2))
-            val iv = IconView(this, icon, 0xFF7A879A.toInt())
-            cell.addView(iv, LinearLayout.LayoutParams(dp(24), dp(24)))
-            val tv = W.text(this, label, 12f, 0xFF7A879A.toInt(), medium = true)
+            val pill = android.widget.FrameLayout(this)
+            val iv = IconView(this, icons[i], Fx.SUB)
+            pill.addView(iv, android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            cell.addView(pill, LinearLayout.LayoutParams(dp(56), dp(30)))
+            val tv = W.text(this, label, 12f, Fx.SUB)
             tv.gravity = Gravity.CENTER
-            tv.setPadding(0, dp(3), 0, 0)
+            tv.setPadding(0, dp(4), 0, 0)
             cell.addView(tv)
             cell.contentDescription = label
             cell.setOnClickListener { showTab(i) }
-            bar.addView(cell, LinearLayout.LayoutParams(0, dp(56), 1f))
-            tabIcons += iv; tabLabels += tv
+            bar.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            tabIcons += iv; tabLabels += tv; tabPills += pill
         }
-        return bar
+        wrap.addView(bar)
+        return wrap
     }
 
     private fun showTab(i: Int, animate: Boolean = true) {
         val old = tab
         tab = i
-        val views = listOf(home.view, lab.view, track.view, chat.view)
+        val views = listOf(home.view, lab.view, chat.view, track.view)
         views.forEachIndexed { k, v -> if (k != i) v.visibility = View.GONE }
         val v = views[i]
         v.visibility = View.VISIBLE
@@ -161,14 +175,58 @@ class MainActivity : Activity() {
             v.translationX = dp(if (i > old) 18 else -18).toFloat()
             v.animate().alpha(1f).translationX(0f).setInterpolator(Fx.spring(0.6f)).setDuration(320).start()
         }
-        tabIcons.forEachIndexed { k, iv -> iv.color = if (k == i) Fx.INDIGO else 0xFF7A879A.toInt() }
-        tabLabels.forEachIndexed { k, tv -> tv.setTextColor(if (k == i) Fx.INDIGO else 0xFF7A879A.toInt()) }
+        tabIcons.forEachIndexed { k, iv -> iv.color = if (k == i) Fx.INDIGO else Fx.SUB }
+        tabLabels.forEachIndexed { k, tv ->
+            tv.setTextColor(if (k == i) Fx.INDIGO else Fx.SUB)
+            tv.typeface = if (k == i) Type.bold(this) else Type.body(this)
+        }
+        tabPills.forEachIndexed { k, p -> p.background = if (k == i) Ui.rounded(Fx.INFO_BG, 15, this) else null }
         when (i) {
             0 -> home.refresh()
             1 -> if (old != 1) lab.open(LabIntent.Kind.MENU)
-            2 -> track.refresh()
-            3 -> chat.refresh()
+            2 -> chat.refresh()
+            3 -> track.refresh()
         }
+    }
+
+    /** The symptom check as full pages over everything (from Home). */
+    private fun openSymptomCheck(area: SymptomCheck.Area?) {
+        closeSymptom(false)
+        val h = hindi
+        val f = SymptomFlow(this, h, area, "", null, object : SymptomFlow.Events {
+            override fun call(number: String) { com.sahayak.health.app.Skills.dialNumber(this@MainActivity, number) }
+            override fun close() { closeSymptom(true) }
+            override fun openRecord() { closeSymptom(true); showTab(3) }
+            override fun ask(question: String) { closeSymptom(true); showTab(2); chat.ask(question) }
+            override fun finished(level: SymptomCheck.Level, title: String, say: String) { if (AppPrefs.speak(this@MainActivity)) chat.voice.speak(say, h) }
+        }, page = true)
+        showSymptom(f)
+    }
+
+    /** SOS: the red emergency page. */
+    private fun openSos() {
+        closeSymptom(false)
+        val f = SymptomFlow(this, hindi, SymptomCheck.Area.OTHER, "", null, object : SymptomFlow.Events {
+            override fun call(number: String) { com.sahayak.health.app.Skills.dialNumber(this@MainActivity, number) }
+            override fun close() { closeSymptom(true) }
+        }, page = true)
+        f.sos()
+        showSymptom(f)
+    }
+
+    private fun showSymptom(f: SymptomFlow) {
+        symptom = f
+        frame.addView(f.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        f.view.translationY = dp(40).toFloat(); f.view.alpha = 0f
+        f.view.animate().translationY(0f).alpha(1f).setInterpolator(Fx.spring(0.6f)).setDuration(340).start()
+    }
+
+    private fun closeSymptom(animate: Boolean) {
+        val f = symptom ?: return
+        symptom = null
+        if (!animate) { frame.removeView(f.view); return }
+        f.view.animate().translationY(dp(40).toFloat()).alpha(0f).setDuration(200).withEndAction { frame.removeView(f.view) }.start()
+        home.refresh(); track.refresh()
     }
 
     private fun openCheck(kind: LabIntent.Kind) {
@@ -199,7 +257,7 @@ class MainActivity : Activity() {
         lang.setOnClickListener {
             AppPrefs.setHindiUi(this, !hindi); lang.text = if (hindi) "English" else "हिंदी"
             home.rebuild(); track.refresh(); lab.hindi = hindi; lab.open(LabIntent.Kind.MENU)
-            tabLabels.forEachIndexed { k, tv -> tv.text = listOf(t("Home", "होम"), t("Checks", "जाँच"), t("Record", "रिकॉर्ड"), t("Ask", "पूछें"))[k] }
+            tabLabels.forEachIndexed { k, tv -> tv.text = tabNames()[k] }
         }
         bar.addView(lang)
         val guide = W.text(this, "Guide", 14f, Fx.INDIGO, medium = true)
@@ -280,10 +338,11 @@ class MainActivity : Activity() {
     @Deprecated("Plain Activity API, fine for this app")
     override fun onBackPressed() {
         when {
-            onboarding.view.visibility == View.VISIBLE -> super.onBackPressed()
+            symptom != null -> symptom?.back()
+            onboarding.view.visibility == View.VISIBLE -> { if (!onboarding.back()) super.onBackPressed() }
             inWorkout -> closeWorkout()
             inSettings -> closeSettings()
-            tab == 3 && chat.onBack() -> {}
+            tab == 2 && chat.onBack() -> {}
             tab == 1 -> lab.back()
             tab != 0 -> showTab(0)
             else -> super.onBackPressed()
@@ -296,7 +355,7 @@ class MainActivity : Activity() {
         chat.onResume()
         chat.refresh()
         if (tab == 0) home.refresh()
-        if (tab == 2) track.refresh()
+        if (tab == 3) track.refresh()
         if (inSettings) settingsTabs[settingsCurrent].second.refresh()
     }
 

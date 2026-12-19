@@ -57,4 +57,8 @@ object AppPrefs {
     /** Age group for the symptom check and the checks' typical ranges: UNDER_5, CHILD, ADULT, OLDER or "". */
     fun ageGroup(c: Context) = p(c).getString("age_group", "") ?: ""
     fun setAgeGroup(c: Context, v: String) = p(c).edit().putString("age_group", v).apply()
+
+    /** The age band picked at setup: "18-39", "40-59", "60-74" or "75+". */
+    fun ageBand(c: Context) = p(c).getString("age_band", "") ?: ""
+    fun setAgeBand(c: Context, v: String) = p(c).edit().putString("age_band", v).apply()
 }

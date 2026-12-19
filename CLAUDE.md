@@ -6,6 +6,9 @@ ui/TrackScreen as Record, ui/ChatScreen as Ask), the symptom check agent (core/S
 new movement checks (core/Mobility), the health record (app/HealthLog, app/LabStore), a walkthrough (ui/Onboarding),
 the Healix theme (ui/Fx, ui/Widgets, ui/Icons: drawn icons, no emoji), agent evals (test AgentEvalTest).
 App control, calls, WhatsApp and the accessibility service were removed in v0.6.
+v0.7 follows Arav's Healix design canvas: ui/Kit (K: cards, buttons, tiles, level shapes), ui/Type (Poppins + Inter
+from assets/fonts), ui/Svg (design icons as SVG data in ui/Icons), tab order Home, Checks, Ask, Record, full-screen
+SymptomFlow(page = true) from Home and SOS, app/CrashNote (saves a crash locally; Home offers Copy details).
 v0.4: clean chat (ui/ChatScreen) with inline agent steps, a "+" sheet and
 model picker; core/Orchestrator (triage → knowledge from core/HealthGuide → writer → ReplyGuard
 safety per sentence, or planner → tool), sentence-streamed TTS (core/SentenceStream), fitness
@@ -33,6 +36,8 @@ The package id stays com.sahayak.health so updates install over v0.1; only visib
 - The symptom check never names a disease or a medicine; urgency comes from core/SymptomCheck rules
   (warning-sign questions per complaint), never from the model. Keep AgentEvalTest passing (all cases).
 - No emoji in the UI: use ui/Icons (drawn line icons).
+- Kotlin init order: a property (also `by lazy`) used from an `init {}` block must be declared ABOVE that block,
+  or it is still null when init runs. v0.6 crashed on start because of this (LabScreen.backIcon).
 - Online voice (Google voice typing) is opt-in by the user's tap only (AppPrefs.voiceOnline).
 - Web search through an online API (OpenAI or other) needs INTERNET and is NOT built; it needs
   the owner's explicit decision first. Web searches open the phone's browser instead.

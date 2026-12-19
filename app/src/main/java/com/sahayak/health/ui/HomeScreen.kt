@@ -6,13 +6,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.sahayak.health.app.AppPrefs
 import com.sahayak.health.app.EngineHolder
-import com.sahayak.health.app.FitnessStore
 import com.sahayak.health.app.HealthLog
 import com.sahayak.health.app.LabStore
 import com.sahayak.health.core.LabIntent
@@ -24,15 +22,16 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Today: how you feel (the symptom check), quick phone checks, your latest readings and
- * today's activity. Everything works while the assistant is still getting ready.
+ * Home, as in Arav's design: the header with the getting-ready bar, SOS and settings, a
+ * greeting, the navy "How are you feeling today?" card that starts the symptom check, the
+ * Ask bar, six quick checks with their last result, and today's medicine reminders.
  */
 class HomeScreen(
     private val activity: Activity,
     private val actions: Actions,
 ) : Screen {
     interface Actions {
-        fun symptomCheck()
+        fun symptomCheck(area: SymptomCheck.Area?)
         fun runCheck(kind: LabIntent.Kind)
         fun showTab(index: Int)
         fun settings()
@@ -42,10 +41,11 @@ class HomeScreen(
 
     override val view = FrameLayout(activity)
     private val scroll = ScrollView(activity)
-    private val col = LinearLayout(activity)
+    private val col = K.column(activity)
     private val status = TextView(activity)
-    private val latestBox = LinearLayout(activity)
-    private val todayBox = LinearLayout(activity)
+    private val bar = K.Bar(activity, 0xFFDCE4EF.toInt(), Fx.INDIGO)
+    private val grid = K.column(activity)
+    private val todayBox = K.column(activity)
     private var built = false
 
     private fun dp(v: Int) = Ui.dp(activity, v)
@@ -54,232 +54,286 @@ class HomeScreen(
 
     init {
         view.setBackgroundColor(Fx.CANVAS)
-        col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(18), dp(8), dp(18), dp(28))
+        col.setPadding(dp(20), dp(10), dp(20), dp(28))
         scroll.addView(col)
         scroll.isVerticalScrollBarEnabled = false
+        scroll.clipToPadding = false
         view.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun build() {
         built = true
         col.removeAllViews()
-        // --- header -----------------------------------------------------------------
-        val top = LinearLayout(activity)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.setGravity(Gravity.CENTER_VERTICAL)
-        top.setPadding(0, dp(6), 0, dp(6))
-        val logo = ImageView(activity)
-        logo.setImageResource(activity.resources.getIdentifier("healix_mark", "drawable", activity.packageName))
-        logo.contentDescription = "Healix"
-        top.addView(logo, LinearLayout.LayoutParams(dp(36), dp(36)))
-        val names = LinearLayout(activity)
-        names.orientation = LinearLayout.VERTICAL
-        names.setPadding(dp(10), 0, 0, 0)
-        names.addView(W.text(activity, "Healix", 20f, Fx.NAVY, medium = true))
-        status.textSize = 12.5f
-        status.setTextColor(Fx.SUB)
-        names.addView(status)
-        top.addView(names, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sos = W.text(activity, "SOS", 14f, Fx.URGENT, medium = true)
-        sos.gravity = Gravity.CENTER
-        sos.background = Ui.rounded(Fx.URGENT_BG, 18, activity, 0x33C0262D)
-        sos.contentDescription = t("Emergency help", "इमरजेंसी मदद")
-        Fx.pressable(sos)
-        sos.setOnClickListener { actions.sos() }
-        top.addView(sos, LinearLayout.LayoutParams(dp(58), dp(38)).apply { marginEnd = dp(8) })
-        val gear = Icons.box(activity, Ic.GEAR, Fx.INK, 22, 40, Ui.rounded(Color.WHITE, 20, activity, Fx.GLASS_LINE))
-        gear.contentDescription = t("Settings", "सेटिंग")
-        Fx.pressable(gear)
-        gear.setOnClickListener { actions.settings() }
-        top.addView(gear, LinearLayout.LayoutParams(dp(40), dp(40)))
-        col.addView(top)
+        col.addView(header())
+        crashCard()?.let { col.addView(it, K.lp(top = dp(12))) }
 
-        // --- greeting -------------------------------------------------------------------
+        // --- greeting -----------------------------------------------------------------------
         val day = SimpleDateFormat("EEEE, d MMMM", if (hindi) Locale("hi", "IN") else Locale("en", "IN")).format(Date())
-        col.addView(W.text(activity, day, 14f, Fx.SUB).apply { setPadding(dp(2), dp(18), 0, 0) })
-        col.addView(W.text(activity, greeting(), 28f, Fx.NAVY, medium = true).apply { setPadding(dp(2), dp(2), 0, 0); letterSpacing = -0.01f })
+        col.addView(K.text(activity, day, 14f, Fx.SUB, bold = true), K.lp(top = dp(18)))
+        col.addView(K.heading(activity, greeting(), 28f), K.lp(top = dp(6)))
 
-        // --- how are you feeling --------------------------------------------------------
-        val hero = LinearLayout(activity)
-        hero.orientation = LinearLayout.VERTICAL
-        hero.background = W.brand(activity, 26)
-        hero.elevation = dp(4).toFloat()
-        hero.setPadding(dp(20), dp(20), dp(20), dp(18))
-        hero.addView(W.text(activity, t("How are you feeling today?", "आज आप कैसा महसूस कर रहे हैं?"), 22f, Color.WHITE, medium = true))
-        hero.addView(W.text(activity, t("Answer a few questions. Healix tells you how soon to see a doctor and what to do now.",
-            "कुछ सवालों के जवाब दें। हीलिक्स बताएगी कि डॉक्टर को कितनी जल्दी दिखाएँ और अभी क्या करें।"), 15f, 0xE6FFFFFF.toInt())
-            .apply { setPadding(0, dp(6), 0, dp(14)) })
-        val row = LinearLayout(activity)
-        row.orientation = LinearLayout.HORIZONTAL
-        val start = W.text(activity, t("Check a symptom", "लक्षण जाँचें"), 16f, Fx.NAVY, medium = true)
-        start.gravity = Gravity.CENTER
-        start.background = Ui.rounded(Color.WHITE, 24, activity)
-        Fx.pressable(start)
-        start.setOnClickListener { actions.symptomCheck() }
-        row.addView(start, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val mic = Icons.box(activity, Ic.MIC, Color.WHITE, 22, 48, Ui.rounded(0x33FFFFFF, 24, activity, 0x66FFFFFF))
-        mic.contentDescription = t("Tell Healix by voice", "बोलकर बताइए")
-        Fx.pressable(mic)
-        mic.setOnClickListener { actions.speak() }
-        row.addView(mic, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(10) })
-        hero.addView(row)
-        col.addView(hero, W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(16)))
-        Fx.enter(hero, 60)
+        // --- how are you feeling --------------------------------------------------------------
+        col.addView(hero(), K.lp(top = dp(22)))
 
-        // --- quick checks ---------------------------------------------------------------------
-        val head = LinearLayout(activity)
-        head.orientation = LinearLayout.HORIZONTAL
-        head.setGravity(Gravity.BOTTOM)
-        head.addView(W.section(activity, t("Check with your phone", "फ़ोन से जाँच")), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val all = W.text(activity, t("All checks ›", "सभी जाँचें ›"), 14f, Fx.INDIGO, medium = true)
-        all.setPadding(dp(8), 0, 0, dp(10))
-        all.setOnClickListener { actions.showTab(1) }
-        head.addView(all)
-        col.addView(head)
-        val quick = listOf("pulse_finger", "breathing", "walk_test", "balance", "steadiness", "reaction").mapNotNull { Catalog.byKey(it) }
-        var r: LinearLayout? = null
-        quick.forEachIndexed { i, ch ->
-            if (i % 3 == 0) { r = LinearLayout(activity); r!!.orientation = LinearLayout.HORIZONTAL
-                col.addView(r, W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, if (i == 0) 0 else dp(10))) }
-            val tile = LinearLayout(activity)
-            tile.orientation = LinearLayout.VERTICAL
-            tile.setGravity(Gravity.CENTER_HORIZONTAL)
-            tile.background = W.card(activity, 20)
-            tile.setPadding(dp(6), dp(14), dp(6), dp(12))
-            tile.addView(Icons.box(activity, ch.icon, Fx.INDIGO, 22, 44, Ui.rounded(Fx.INFO_BG, 22, activity)), LinearLayout.LayoutParams(dp(44), dp(44)))
-            val name = W.text(activity, shortName(ch), 13.5f, Fx.INK)
-            name.gravity = Gravity.CENTER
-            name.maxLines = 2
-            name.setPadding(0, dp(8), 0, 0)
-            tile.addView(name)
-            tile.contentDescription = t(ch.en, ch.hi)
-            Fx.pressable(tile)
-            tile.setOnClickListener { actions.runCheck(ch.kind) }
-            r!!.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i % 3 != 2) marginEnd = dp(10) })
-            Fx.enter(tile, 120L + 40L * i)
-        }
+        // --- ask bar ----------------------------------------------------------------------------
+        col.addView(askBar(), K.lp(h = dp(56), top = dp(22)))
 
-        // --- latest and today -------------------------------------------------------------
-        col.addView(W.section(activity, t("Your latest", "आपके ताज़ा नतीजे")))
-        latestBox.orientation = LinearLayout.VERTICAL
-        col.addView(latestBox)
-        col.addView(W.section(activity, t("Today", "आज")))
-        todayBox.orientation = LinearLayout.VERTICAL
-        col.addView(todayBox)
-        val privacy = LinearLayout(activity)
-        privacy.orientation = LinearLayout.HORIZONTAL
-        privacy.setGravity(Gravity.CENTER)
-        privacy.setPadding(0, dp(22), 0, 0)
-        privacy.addView(IconView(activity, Ic.LOCK, Fx.SUB), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
-        privacy.addView(W.text(activity, t("Works offline. Your health record stays on this phone.", "बिना इंटरनेट चलता है। आपका रिकॉर्ड इसी फ़ोन में रहता है।"), 13f, Fx.SUB))
-        col.addView(privacy)
+        // --- quick checks -------------------------------------------------------------------------
+        val head = K.row(activity, Gravity.BOTTOM)
+        head.addView(K.heading(activity, t("Quick checks", "जल्दी जाँचें"), 18f), K.weight())
+        head.addView(K.link(activity, t("See all", "सभी देखें")) { actions.showTab(1) })
+        col.addView(head, K.lp(top = dp(18)))
+        col.addView(grid, K.lp(top = dp(4)))
+
+        // --- today ---------------------------------------------------------------------------------
+        col.addView(K.heading(activity, t("Today", "आज"), 18f), K.lp(top = dp(24)))
+        col.addView(todayBox, K.lp(top = dp(12)))
+
+        val privacy = K.row(activity, Gravity.CENTER)
+        privacy.addView(IconView(activity, Ic.LOCK, Fx.SUB), LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(6) })
+        privacy.addView(K.text(activity, t("Works offline. Your record stays on this phone.", "बिना इंटरनेट चलता है। आपका रिकॉर्ड इसी फ़ोन में रहता है।"), 12.5f, Fx.SUB))
+        col.addView(privacy, K.lp(top = dp(22)))
     }
 
-    private fun shortName(ch: CheckInfo): String = when (ch.kind) {
-        LabIntent.Kind.FINGER_PULSE -> t("Heart rate", "धड़कन")
-        LabIntent.Kind.BREATHING -> t("Breathing", "साँस")
-        LabIntent.Kind.WALK_TEST -> t("Walk test", "चलना")
-        LabIntent.Kind.BALANCE -> t("Balance", "संतुलन")
-        LabIntent.Kind.STEADINESS -> t("Steady hands", "हाथ की स्थिरता")
-        LabIntent.Kind.REACTION -> t("Reaction", "प्रतिक्रिया")
+    /** Shown once after Healix closed by itself: copy the details to send to the developer. */
+    private fun crashCard(): View? {
+        val note = com.sahayak.health.app.CrashNote.last(activity) ?: return null
+        val c = K.column(activity)
+        c.background = Ui.rounded(Fx.WATCH_BG, 16, activity, Fx.AMBER_LINE)
+        c.setPadding(dp(16), dp(14), dp(16), dp(14))
+        c.addView(K.text(activity, t("Healix closed unexpectedly last time", "पिछली बार हीलिक्स अचानक बंद हो गई"), 15f, 0xFF3D2600.toInt(), bold = true))
+        c.addView(K.text(activity, t("The details are saved only on this phone. You can copy them to send to the developer.",
+            "जानकारी सिर्फ़ इसी फ़ोन में है। डेवलपर को भेजने के लिए कॉपी कर सकते हैं।"), 13.5f, 0xFF4A3412.toInt()), K.lp(top = dp(4)))
+        val r = K.row(activity)
+        r.addView(K.small(activity, t("Copy details", "कॉपी करें"), Ic.COPY) { Ui.copy(activity, "Healix crash", note) }, K.weight(h = dp(44)))
+        r.addView(K.small(activity, t("Dismiss", "हटाएँ")) { com.sahayak.health.app.CrashNote.clear(activity); rebuild() }, K.weight(h = dp(44), start = dp(10)))
+        c.addView(r, K.lp(top = dp(10)))
+        return c
+    }
+
+    private fun header(): View {
+        val top = K.row(activity)
+        top.setPadding(0, dp(8), 0, dp(4))
+        top.addView(K.logo(activity, 38))
+        val names = K.column(activity)
+        names.setPadding(dp(10), 0, dp(8), 0)
+        names.addView(K.heading(activity, "Healix", 19f))
+        val line = K.row(activity)
+        line.addView(bar, LinearLayout.LayoutParams(dp(44), dp(4)).apply { marginEnd = dp(8) })
+        status.textSize = 12f
+        status.setTextColor(Fx.SUB)
+        status.typeface = Type.body(activity)
+        status.maxLines = 1
+        status.ellipsize = android.text.TextUtils.TruncateAt.END
+        line.addView(status)
+        names.addView(line, K.lp(top = dp(5)))
+        top.addView(names, K.weight())
+        top.addView(K.sos(activity, t("Emergency help", "इमरजेंसी मदद")) { actions.sos() })
+        val gear = K.iconButton(activity, Ic.SLIDERS, t("Settings", "सेटिंग"), Fx.INK, Ui.rounded(Color.WHITE, 22, activity, Fx.GLASS_LINE)) { actions.settings() }
+        (gear.layoutParams as LinearLayout.LayoutParams).marginStart = dp(10)
+        top.addView(gear)
+        return top
+    }
+
+    private fun hero(): View {
+        val hero = K.column(activity)
+        hero.background = Ui.rounded(Fx.NAVY, 24, activity)
+        hero.setPadding(dp(22), dp(22), dp(22), dp(22))
+        val r = K.row(activity, Gravity.TOP)
+        val words = K.column(activity)
+        words.addView(K.heading(activity, t("How are you feeling today?", "आज आप कैसा महसूस कर रहे हैं?"), 21f, Color.WHITE))
+        words.addView(K.text(activity, t("Answer a few questions. You get clear next steps and a note for your doctor.",
+            "कुछ सवालों के जवाब दें। आपको साफ़ अगले क़दम और डॉक्टर के लिए एक नोट मिलेगा।"), 14f, Fx.HERO_SUB), K.lp(top = dp(6)))
+        r.addView(words, K.weight())
+        val tile = K.tile(activity, Ic.STETHO, Fx.HERO_ICON, Fx.HERO_CHIP, 48, 26, 16)
+        (tile.layoutParams as LinearLayout.LayoutParams).marginStart = dp(12)
+        r.addView(tile)
+        hero.addView(r)
+
+        // Common complaints start the check with that area chosen.
+        val chips = FlowRow(activity, dp(8))
+        for ((area, label) in listOf(SymptomCheck.Area.FEVER to "Fever · बुखार", SymptomCheck.Area.HEADACHE to t("Headache", "सिरदर्द"),
+            SymptomCheck.Area.COUGH_COLD to t("Cough", "खाँसी"), SymptomCheck.Area.STOMACH to t("Stomach pain", "पेट दर्द"))) {
+            val c = K.chip(activity, label, Color.WHITE, Fx.HERO_CHIP)
+            c.contentDescription = t("Check ", "जाँचें: ") + label
+            Fx.pressable(c)
+            c.setOnClickListener { actions.symptomCheck(area) }
+            chips.addView(c)
+        }
+        hero.addView(chips, K.lp(top = dp(16)))
+        val start = K.row(activity, Gravity.CENTER)
+        start.background = Ui.rounded(Color.WHITE, 16, activity)
+        start.addView(K.text(activity, t("Check a symptom", "लक्षण जाँचें"), 16f, Fx.NAVY, bold = true))
+        start.addView(IconView(activity, Ic.ARROW, Fx.NAVY), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginStart = dp(8) })
+        start.contentDescription = t("Check a symptom", "लक्षण जाँचें")
+        Fx.pressable(start)
+        start.setOnClickListener { actions.symptomCheck(null) }
+        hero.addView(start, K.lp(h = dp(52), top = dp(16)))
+        Fx.enter(hero, 40)
+        return hero
+    }
+
+    private fun askBar(): View {
+        val b = K.row(activity)
+        b.background = Ui.rounded(Color.WHITE, 28, activity, Fx.GLASS_LINE)
+        b.setPadding(dp(18), 0, dp(8), 0)
+        b.addView(IconView(activity, Ic.CHAT, Fx.INDIGO), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(10) })
+        b.addView(K.text(activity, t("Ask Healix · हिंदी या English", "हीलिक्स से पूछें · हिंदी या English"), 15f, Fx.SUB), K.weight())
+        val mic = K.iconButton(activity, Ic.MIC, t("Speak to Healix", "हीलिक्स से बोलें"), Color.WHITE, Ui.rounded(Fx.INDIGO, 20, activity), 40) { actions.speak() }
+        b.addView(mic)
+        b.contentDescription = t("Ask Healix", "हीलिक्स से पूछें")
+        Fx.pressable(b)
+        b.setOnClickListener { actions.showTab(2) }
+        return b
+    }
+
+    private fun fillGrid() {
+        grid.removeAllViews()
+        val keys = listOf("pulse_finger", "walk_test", "balance", "steadiness", "tapping", "reaction")
+        val all = LabStore.all(activity)
+        var row: LinearLayout? = null
+        keys.forEachIndexed { i, key ->
+            val ch = Catalog.byKey(key) ?: return@forEachIndexed
+            if (i % 2 == 0) { row = K.row(activity, Gravity.TOP); grid.addView(row, K.lp(top = if (i == 0) dp(8) else dp(12))) }
+            val (fg, bg) = K.tint(key)
+            val tile = K.column(activity)
+            tile.background = K.card(activity, 20)
+            tile.setPadding(dp(16), dp(16), dp(16), dp(16))
+            tile.addView(K.tile(activity, iconFor(key, ch.icon), fg, bg))
+            tile.addView(K.text(activity, shortName(key, ch), 15f, Fx.INK, bold = true), K.lp(top = dp(12)))
+            val last = all.lastOrNull { it.kind == key }
+            val sub = if (last == null) t("Not done yet", "अभी नहीं की") else pretty(key, last.text) + " · " + K.ago(last.at, hindi)
+            tile.addView(K.text(activity, sub, 13f, Fx.SUB).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, K.lp(top = dp(2)))
+            tile.contentDescription = shortName(key, ch) + ". " + sub
+            Fx.pressable(tile)
+            tile.setOnClickListener { actions.runCheck(ch.kind) }
+            row!!.addView(tile, K.weight(start = if (i % 2 == 1) dp(12) else 0))
+            Fx.enter(tile, 80L + 35L * i)
+        }
+    }
+
+    private fun fillToday() {
+        todayBox.removeAllViews()
+        val meds = HealthLog.reminders(activity).groupBy { it.medicine.lowercase() }.values.map { it.last() }
+        if (meds.isEmpty()) {
+            val c = K.row(activity)
+            c.background = K.card(activity, 20)
+            c.setPadding(dp(16), dp(16), dp(16), dp(16))
+            c.addView(K.tile(activity, Ic.PILL, Fx.INDIGO, Fx.INFO_BG, 44, 22, 14))
+            val w = K.column(activity)
+            w.setPadding(dp(14), 0, 0, 0)
+            w.addView(K.text(activity, t("No medicine reminders yet", "अभी कोई दवा रिमाइंडर नहीं"), 15f, Fx.INK, bold = true))
+            w.addView(K.text(activity, t("Ask Healix: \"Remind me to take my BP medicine at 9 PM\"", "हीलिक्स से कहें: \"रात 9 बजे बीपी की दवा याद दिलाना\""), 13f, Fx.SUB), K.lp(top = dp(2)))
+            c.addView(w, K.weight())
+            Fx.pressable(c)
+            c.setOnClickListener { actions.showTab(2) }
+            todayBox.addView(c)
+            return
+        }
+        val startOfDay = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis
+        meds.forEachIndexed { i, m ->
+            val c = K.row(activity)
+            c.background = K.card(activity, 20)
+            c.setPadding(dp(16), dp(16), dp(16), dp(16))
+            c.addView(K.tile(activity, Ic.PILL, Fx.INDIGO, Fx.INFO_BG, 44, 22, 14))
+            val w = K.column(activity)
+            w.setPadding(dp(14), 0, dp(10), 0)
+            w.addView(K.text(activity, m.medicine.replaceFirstChar { it.uppercase() } + " · " + m.time, 15f, Fx.INK, bold = true))
+            w.addView(K.text(activity, if (m.daily) t("Every day", "रोज़") else t("Once", "एक बार"), 13f, Fx.SUB), K.lp(top = dp(2)))
+            c.addView(w, K.weight())
+            val takenToday = HealthLog.taken(activity, m.medicine).any { it >= startOfDay }
+            val btn = K.text(activity, if (takenToday) t("Taken", "ले ली") else t("Mark taken", "ले ली"), 14f, if (takenToday) Fx.GOOD else 0xFF0E55B0.toInt(), bold = true)
+            btn.gravity = Gravity.CENTER
+            btn.setPadding(dp(14), 0, dp(14), 0)
+            btn.background = if (takenToday) Ui.rounded(Fx.GOOD_BG, 12, activity) else Ui.rounded(0xFFF2F8FF.toInt(), 12, activity, 0xFFCFE0F5.toInt())
+            if (!takenToday) {
+                Fx.pressable(btn)
+                btn.setOnClickListener { HealthLog.addTaken(activity, m.medicine); fillToday() }
+            }
+            btn.contentDescription = if (takenToday) t("Taken today", "आज ले ली") else t("Mark ${m.medicine} as taken", "${m.medicine} ली गई")
+            c.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+            todayBox.addView(c, K.lp(top = if (i == 0) 0 else dp(10)))
+        }
+    }
+
+    private fun iconFor(key: String, fallback: Ic) = when (key) {
+        "pulse_finger" -> Ic.HEART_PULSE
+        else -> fallback
+    }
+
+    private fun shortName(key: String, ch: CheckInfo): String = when (key) {
+        "pulse_finger" -> t("Heart rate", "धड़कन")
+        "walk_test" -> t("Walk test", "चलने की जाँच")
+        "balance" -> t("Balance", "संतुलन")
+        "steadiness" -> t("Hand steadiness", "हाथ की स्थिरता")
+        "tapping" -> t("Finger tapping", "उँगली की रफ़्तार")
+        "reaction" -> t("Reaction time", "प्रतिक्रिया समय")
         else -> t(ch.en, ch.hi)
+    }
+
+    /** Results are saved like "72 bpm" or "1.2 sway"; show them the way the design does. */
+    private fun pretty(key: String, text: String): String = when (key) {
+        "balance" -> t("done", "हो गई")
+        "steadiness" -> t("done", "हो गई")
+        else -> text
     }
 
     private fun greeting(): String {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return when (h) {
-            in 4..11 -> t("Good morning", "सुप्रभात")
-            in 12..16 -> t("Good afternoon", "नमस्ते")
-            in 17..21 -> t("Good evening", "शुभ संध्या")
-            else -> t("Namaste", "नमस्ते")
+            in 4..11 -> t("Good morning.", "सुप्रभात।")
+            in 12..16 -> t("Good afternoon.", "नमस्ते।")
+            in 17..21 -> t("Good evening.", "शुभ संध्या।")
+            else -> t("Namaste.", "नमस्ते।")
         }
-    }
-
-    private fun fillLatest() {
-        latestBox.removeAllViews()
-        val all = LabStore.all(activity)
-        val shown = Catalog.checks.mapNotNull { ch -> all.lastOrNull { it.kind == ch.key }?.let { ch to it } }.sortedWith(Comparator { a, b -> b.second.at.compareTo(a.second.at) }).take(3)
-        val symptom = HealthLog.symptoms(activity).lastOrNull()
-        if (shown.isEmpty() && symptom == null) {
-            val empty = W.text(activity, t("No results yet. Try a heart rate check: it takes 30 seconds.",
-                "अभी कोई नतीजा नहीं। धड़कन की जाँच कीजिए: 30 सेकंड लगते हैं।"), 15f, Fx.SUB)
-            empty.background = W.card(activity, 18)
-            empty.setPadding(dp(16), dp(14), dp(16), dp(14))
-            latestBox.addView(empty, W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            return
-        }
-        val fmt = SimpleDateFormat("d MMM, h:mm a", Locale("en", "IN"))
-        if (symptom != null) {
-            val area = SymptomCheck.Area.values().firstOrNull { it.name == symptom.area }
-            val level = SymptomCheck.Level.values().firstOrNull { it.name == symptom.level }
-            if (area != null && level != null) latestBox.addView(row(t("Symptom check: ", "लक्षण जाँच: ") + SymptomCheck.areaName(area, hindi),
-                fmt.format(Date(symptom.at)), W.chip(activity, W.levelStatus(level), SymptomCheck.levelTitle(level, hindi))) { actions.showTab(2) })
-        }
-        for ((ch, e) in shown) {
-            val st = ch.band?.let { (lo, hi) -> if (e.value < lo || e.value > hi) W.Status.WATCH else W.Status.GOOD } ?: W.Status.INFO
-            val label = when (st) {
-                W.Status.GOOD -> t("Usual range", "सामान्य सीमा")
-                W.Status.WATCH -> t("Outside usual range", "सामान्य सीमा से बाहर")
-                else -> t("Your result", "आपका नतीजा")
-            }
-            latestBox.addView(row(t(ch.en, ch.hi) + ": " + e.text, fmt.format(Date(e.at)), W.chip(activity, st, label)) { actions.showTab(2) })
-        }
-    }
-
-    private fun row(title: String, sub: String, chip: View, onClick: () -> Unit): View {
-        val box = LinearLayout(activity)
-        box.orientation = LinearLayout.VERTICAL
-        box.background = W.card(activity, 18)
-        box.setPadding(dp(16), dp(12), dp(16), dp(12))
-        box.addView(W.text(activity, title, 16f, Fx.INK, medium = true))
-        val r = LinearLayout(activity)
-        r.orientation = LinearLayout.HORIZONTAL
-        r.setGravity(Gravity.CENTER_VERTICAL)
-        r.addView(W.text(activity, sub, 13f, Fx.SUB), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        r.addView(chip)
-        box.addView(r, W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(6)))
-        Fx.pressable(box)
-        box.setOnClickListener { onClick() }
-        box.layoutParams = W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(8))
-        return box
-    }
-
-    private fun fillToday() {
-        todayBox.removeAllViews()
-        val box = LinearLayout(activity)
-        box.orientation = LinearLayout.HORIZONTAL
-        fun stat(big: String, small: String): View {
-            val c = LinearLayout(activity)
-            c.orientation = LinearLayout.VERTICAL
-            c.background = W.card(activity, 18)
-            c.setPadding(dp(16), dp(12), dp(16), dp(12))
-            c.addView(W.text(activity, big, 22f, Fx.NAVY, medium = true))
-            c.addView(W.text(activity, small, 13f, Fx.SUB))
-            return c
-        }
-        val steps = FitnessStore.steps(activity)
-        box.addView(stat(steps?.toString() ?: "–", t("steps today", "आज के क़दम")), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
-        val dayStart = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0) }.timeInMillis
-        val workouts = FitnessStore.all(activity).count { it.timeMillis >= dayStart }
-        box.addView(stat(workouts.toString(), t("workouts logged", "कसरत दर्ज")), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
-        val meds = HealthLog.reminders(activity).map { it.medicine.lowercase() }.distinct().size
-        box.addView(stat(meds.toString(), t("medicine reminders", "दवा रिमाइंडर")), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        todayBox.addView(box)
     }
 
     override fun refresh() {
         if (!built) build()
-        status.text = when {
-            EngineHolder.loadPercent >= 0 -> t("Assistant getting ready (${EngineHolder.loadPercent}%) · checks work now",
-                "सहायक तैयार हो रही है (${EngineHolder.loadPercent}%) · जाँचें अभी चलती हैं")
-            EngineHolder.engine != null -> t("Ready · works offline", "तैयार · बिना इंटरनेट")
-            else -> t("Checks ready · add a model in Settings for the assistant", "जाँचें तैयार · सहायक के लिए सेटिंग में मॉडल जोड़ें")
+        val pct = EngineHolder.loadPercent
+        if (pct >= 0) {
+            bar.visibility = View.VISIBLE
+            bar.fraction = pct / 100f
+            status.text = t("Getting ready · $pct%", "तैयार हो रही है · $pct%")
+        } else {
+            bar.visibility = View.GONE
+            status.text = if (EngineHolder.engine != null) t("Ready · works offline", "तैयार · बिना इंटरनेट")
+            else t("Checks ready · assistant needs a model", "जाँचें तैयार · सहायक को मॉडल चाहिए")
         }
-        fillLatest()
+        fillGrid()
         fillToday()
     }
 
     /** Rebuild everything (after the language changes). */
     fun rebuild() { built = false; refresh() }
+}
+
+/** Lays children left to right and wraps to a new line, like CSS flex-wrap. */
+class FlowRow(context: android.content.Context, private val gap: Int) : ViewGroup(context) {
+    override fun onMeasure(wSpec: Int, hSpec: Int) {
+        val maxW = MeasureSpec.getSize(wSpec) - paddingLeft - paddingRight
+        var x = 0; var y = 0; var lineH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE) continue
+            c.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (x > 0 && x + c.measuredWidth > maxW) { x = 0; y += lineH + gap; lineH = 0 }
+            x += c.measuredWidth + gap
+            lineH = maxOf(lineH, c.measuredHeight)
+        }
+        setMeasuredDimension(MeasureSpec.getSize(wSpec), y + lineH + paddingTop + paddingBottom)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val maxW = r - l - paddingLeft - paddingRight
+        var x = 0; var y = 0; var lineH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE) continue
+            if (x > 0 && x + c.measuredWidth > maxW) { x = 0; y += lineH + gap; lineH = 0 }
+            c.layout(paddingLeft + x, paddingTop + y, paddingLeft + x + c.measuredWidth, paddingTop + y + c.measuredHeight)
+            x += c.measuredWidth + gap
+            lineH = maxOf(lineH, c.measuredHeight)
+        }
+    }
 }

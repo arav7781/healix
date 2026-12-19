@@ -19,24 +19,38 @@ import android.widget.TextView
  */
 object Fx {
     // The Healix theme (from the logo).
-    const val CANVAS = 0xFFF3F7FB.toInt()
-    const val INK = 0xFF0F1E3A.toInt()
-    const val SUB = 0xFF55647A.toInt()
+    const val CANVAS = 0xFFF3F6FA.toInt()
+    const val INK = 0xFF0A2A66.toInt()
+    const val SUB = 0xFF4F5F78.toInt()
     const val GLASS = 0xFFFFFFFF.toInt()
-    const val GLASS_LINE = 0xFFE2E9F1.toInt()
-    const val NAVY = 0xFF0B2A5B.toInt()
-    const val INDIGO = 0xFF0A74B9.toInt()   // Healix blue
+    const val GLASS_LINE = 0xFFE2E8F0.toInt()
+    const val NAVY = 0xFF0A2A66.toInt()
+    const val INDIGO = 0xFF1670E0.toInt()   // Healix blue
     const val SKY = 0xFF19B6EC.toInt()
-    const val TEAL = 0xFF0E9F94.toInt()
-    const val LEAF = 0xFF1DB98A.toInt()
-    const val MINT = 0xFFD9F5EE.toInt()
+    const val TEAL = 0xFF0B7A65.toInt()
+    const val LEAF = 0xFF0B7A65.toInt()
+    const val MINT = 0xFFE2F5EF.toInt()
     const val CORAL = 0xFFF0643E.toInt()
 
     // Status colours: never alone, always with a shape and words (●, ▲, ■).
-    const val GOOD = 0xFF13795B.toInt(); const val GOOD_BG = 0xFFE3F5EC.toInt()
-    const val WATCH = 0xFF9A5600.toInt(); const val WATCH_BG = 0xFFFFF2DC.toInt()
-    const val URGENT = 0xFFC0262D.toInt(); const val URGENT_BG = 0xFFFDECEC.toInt()
-    const val INFO = 0xFF0A74B9.toInt(); const val INFO_BG = 0xFFE5F2FB.toInt()
+    const val GOOD = 0xFF0B6B58.toInt(); const val GOOD_BG = 0xFFE2F5EF.toInt()
+    const val WATCH = 0xFF8A5200.toInt(); const val WATCH_BG = 0xFFFFF4E0.toInt()
+    const val URGENT = 0xFFB42323.toInt(); const val URGENT_BG = 0xFFFDECEC.toInt()
+    const val INFO = 0xFF1670E0.toInt(); const val INFO_BG = 0xFFE3F1FD.toInt()
+
+    // From Arav's Healix design.
+    const val LINE = 0xFFEDF1F6.toInt()          // row dividers
+    const val FIELD = 0xFFCFDAE8.toInt()         // outlined buttons
+    const val SUB2 = 0xFF33445E.toInt()
+    const val DOT = 0xFFCBD6E4.toInt()
+    const val HERO_CHIP = 0xFF16408A.toInt()
+    const val HERO_SUB = 0xFFC9D6EE.toInt()
+    const val HERO_ICON = 0xFF7FD8F5.toInt()
+    const val RED = 0xFFC42B2B.toInt(); const val RED_LINE = 0xFFF6C9C9.toInt()
+    const val AMBER = 0xFFA35A00.toInt(); const val AMBER_BG = 0xFFFFF1DF.toInt(); const val AMBER_LINE = 0xFFF1D29C.toInt()
+    const val PURPLE = 0xFF5B45C9.toInt(); const val PURPLE_BG = 0xFFEEEBFB.toInt()
+    const val CYAN = 0xFF0A7FA6.toInt(); const val CYAN_BG = 0xFFE0F6FC.toInt()
+    const val BLUE_SOFT = 0xFFEEF6FF.toInt()
 
     /** A critically damped-ish spring: quick start, tiny overshoot, soft settle. */
     fun spring(tension: Float = 1.2f): TimeInterpolator = TimeInterpolator { t ->

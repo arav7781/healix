@@ -12,8 +12,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/build"
 JARS="${SAHAYAK_JARS:-$HOME/.cache/sahayak-build-jars}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=7
-VERSION_NAME=0.6.0
+VERSION_CODE=8
+VERSION_NAME=0.7.0
 MODEL="${SAHAYAK_MODEL:-}"
 PKG=com.sahayak.health
 
@@ -58,6 +58,8 @@ sed "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<
   "$HERE/app/src/main/AndroidManifest.xml" > "$B/AndroidManifest.xml"
 grep -q 'uses-permission[^>]*android.permission.INTERNET"' "$B/AndroidManifest.xml" && { echo "INTERNET permission found: refusing to build"; exit 1; }
 rm -rf "$B/assets"; mkdir -p "$B/assets"
+# Fonts from the design (Poppins, Inter; SIL Open Font License).
+[ -d "$HERE/app/src/main/assets" ] && cp -r "$HERE/app/src/main/assets/." "$B/assets/"
 if [ -n "$MODEL" ]; then
   [ -f "$MODEL" ] || { echo "SAHAYAK_MODEL file not found: $MODEL"; exit 1; }
   head -c 4 "$MODEL" | grep -q GGUF || { echo "SAHAYAK_MODEL is not a GGUF file"; exit 1; }

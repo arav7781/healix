@@ -78,6 +78,23 @@ object FitnessStore {
         if (savedDay != day || base < 0 || latestCounter < base) {
             p.edit().putLong("day", day).putFloat("base", latestCounter).apply()
         }
+        // Keep a running total for each day, for the week chart.
+        val b2 = p.getFloat("base", latestCounter)
+        val today = (latestCounter - b2).toInt().coerceAtLeast(0)
+        val key = "d_$day"
+        if (today - p.getInt(key, 0) >= 10 || today < p.getInt(key, 0)) p.edit().putInt(key, maxOf(today, p.getInt(key, 0))).apply()
+    }
+
+    /** Steps for the last 7 days, oldest first (today last); null where nothing was counted. */
+    fun week(context: Context): List<Int?> {
+        val p = context.getSharedPreferences("healix_steps", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val today = FitnessSummary.dayStart(now, TimeZone.getDefault().getOffset(now).toLong())
+        return (6 downTo 0).map { k ->
+            val d = today - k * 86_400_000L
+            if (k == 0) steps(context) ?: (if (p.contains("d_$d")) p.getInt("d_$d", 0) else null)
+            else if (p.contains("d_$d")) p.getInt("d_$d", 0) else null
+        }
     }
 
     /** Steps today since Healix first saw the counter today, or null if there's no counter or permission. */
