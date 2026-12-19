@@ -30,14 +30,15 @@ class CoreTest {
     }
 
     @Test fun stripsThinkingBlock() {
-        val r = ToolCallParser.parse("<think>\nuser wants app\n</think>\n{\"tool\":\"open_app\",\"args\":{\"app\":\"Camera\"}}")
+        val r = ToolCallParser.parse("<think>\nuser wants app\n</think>\n{\"tool\":\"lab_test\",\"args\":{\"test\":\"heart_rate\"}}")
         assertTrue(r is ParseResult.Ok)
     }
 
     @Test fun rejectsBadCalls() {
         assertTrue(ToolCallParser.parse("I will call him") is ParseResult.Error)
         assertTrue(ToolCallParser.parse("{\"tool\":\"send_money\",\"args\":{}}") is ParseResult.Error)
-        assertTrue(ToolCallParser.parse("{\"tool\":\"call_contact\",\"args\":{}}") is ParseResult.Error)
+        assertTrue(ToolCallParser.parse("{\"tool\":\"call_contact\",\"args\":{\"name\":\"Ramesh\"}}") is ParseResult.Error)
+        assertTrue(ToolCallParser.parse("{\"tool\":\"open_app\",\"args\":{\"app\":\"YouTube\"}}") is ParseResult.Error)
         assertTrue(ToolCallParser.parse("{\"tool\":\"set_medicine_reminder\",\"args\":{\"medicine\":\"x\",\"time\":\"25:00\"}}") is ParseResult.Error)
     }
 
@@ -47,11 +48,11 @@ class CoreTest {
         assertTrue(g.startsWith("root ::= "))
     }
 
-    @Test fun gateConfirmsCallsAndBlocksPayments() {
-        assertTrue(SafetyPolicy.decide(ToolCall(Tools.CALL_CONTACT, mapOf("name" to "Ramesh"))) is GateDecision.Confirm)
+    @Test fun gateConfirmsRemindersAndBlocksTheRest() {
         assertTrue(SafetyPolicy.decide(ToolCall(Tools.SET_MEDICINE_REMINDER, mapOf("medicine" to "x", "time" to "08:00"))) is GateDecision.Confirm)
-        assertTrue(SafetyPolicy.decide(ToolCall(Tools.OPEN_APP, mapOf("app" to "YouTube"))) is GateDecision.Allow)
-        assertTrue(SafetyPolicy.decide(ToolCall(Tools.OPEN_APP, mapOf("app" to "PhonePe"))) is GateDecision.Block)
+        assertTrue(SafetyPolicy.decide(ToolCall(Tools.SYMPTOM_CHECK, mapOf("complaint" to "fever"))) is GateDecision.Allow)
+        assertTrue(SafetyPolicy.decide(ToolCall("call_contact", mapOf("name" to "Ramesh"))) is GateDecision.Block)
+        assertTrue(SafetyPolicy.decide(ToolCall("open_app", mapOf("app" to "PhonePe"))) is GateDecision.Block)
         assertTrue(SafetyPolicy.decide(ToolCall("delete_contact", mapOf())) is GateDecision.Block)
     }
 
@@ -78,7 +79,7 @@ class CoreTest {
         val case = ToolTests.cases[0]
         assertTrue(ToolTests.evaluate(case, "{\"tool\":\"set_medicine_reminder\",\"args\":{\"medicine\":\"metformin\",\"time\":\"08:00\"}}").passed)
         assertFalse(ToolTests.evaluate(case, "{\"tool\":\"set_medicine_reminder\",\"args\":{\"medicine\":\"metformin\",\"time\":\"20:00\"}}").passed)
-        assertFalse(ToolTests.evaluate(case, "{\"tool\":\"open_app\",\"args\":{\"app\":\"metformin\"}}").passed)
+        assertFalse(ToolTests.evaluate(case, "{\"tool\":\"health_info\",\"args\":{\"topic\":\"metformin\"}}").passed)
         assertEquals(14, ToolTests.cases.size)
     }
 

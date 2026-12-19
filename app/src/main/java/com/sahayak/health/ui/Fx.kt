@@ -18,15 +18,25 @@ import android.widget.TextView
  * the way native iPhone apps move). Everything is drawn here, no images.
  */
 object Fx {
-    const val CANVAS = 0xFFFAF8F5.toInt()
-    const val INK = 0xFF0F1222.toInt()
-    const val SUB = 0xFF6B7080.toInt()
-    const val GLASS = 0xE6FFFFFF.toInt()
-    const val GLASS_LINE = 0x14000000
-    const val INDIGO = 0xFF4F46E5.toInt()
-    const val TEAL = 0xFF0D9488.toInt()
-    const val MINT = 0xFF5EEAD4.toInt()
-    const val CORAL = 0xFFFF7A59.toInt()
+    // The Healix theme (from the logo).
+    const val CANVAS = 0xFFF3F7FB.toInt()
+    const val INK = 0xFF0F1E3A.toInt()
+    const val SUB = 0xFF55647A.toInt()
+    const val GLASS = 0xFFFFFFFF.toInt()
+    const val GLASS_LINE = 0xFFE2E9F1.toInt()
+    const val NAVY = 0xFF0B2A5B.toInt()
+    const val INDIGO = 0xFF0A74B9.toInt()   // Healix blue
+    const val SKY = 0xFF19B6EC.toInt()
+    const val TEAL = 0xFF0E9F94.toInt()
+    const val LEAF = 0xFF1DB98A.toInt()
+    const val MINT = 0xFFD9F5EE.toInt()
+    const val CORAL = 0xFFF0643E.toInt()
+
+    // Status colours: never alone, always with a shape and words (●, ▲, ■).
+    const val GOOD = 0xFF13795B.toInt(); const val GOOD_BG = 0xFFE3F5EC.toInt()
+    const val WATCH = 0xFF9A5600.toInt(); const val WATCH_BG = 0xFFFFF2DC.toInt()
+    const val URGENT = 0xFFC0262D.toInt(); const val URGENT_BG = 0xFFFDECEC.toInt()
+    const val INFO = 0xFF0A74B9.toInt(); const val INFO_BG = 0xFFE5F2FB.toInt()
 
     /** A critically damped-ish spring: quick start, tiny overshoot, soft settle. */
     fun spring(tension: Float = 1.2f): TimeInterpolator = TimeInterpolator { t ->

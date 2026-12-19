@@ -75,12 +75,12 @@ class SpeedScreen(private val activity: Activity) : Screen {
         run.muted("Writes a short answer to a fixed question and measures it.")
         val runBtn = run.button("Run speed test") { runOnce() }
         runBtn.isEnabled = EngineHolder.engine != null && !EngineHolder.busy && !heatRunning
-        if (error.isNotEmpty()) run.text("⚠️ $error", color = Ui.DANGER)
+        if (error.isNotEmpty()) run.text("$error", color = Ui.DANGER)
         result?.let { r ->
             val tps = r.tokensPerSecond
             run.stat("Writing speed", "${tps.f2()} tokens/s")
             run.text(
-                if (tps >= 5.0) "✅ Passes the 5 tokens/s gate." else "❌ Below 5 tokens/s. Try other thread counts, then the 0.8B model.",
+                if (tps >= 5.0) "Passes the 5 tokens/s gate." else "Below 5 tokens/s. Try other thread counts, then the 0.8B model.",
                 bold = true, color = if (tps >= 5.0) Ui.ACCENT else Ui.DANGER,
             )
             run.stat("Time to first word", "${(r.timeToFirstTokenMs / 1000).f2()} s")

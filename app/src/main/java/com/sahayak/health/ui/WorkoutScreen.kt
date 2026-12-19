@@ -81,12 +81,7 @@ class WorkoutScreen(
         top.orientation = LinearLayout.HORIZONTAL
         top.setGravity(Gravity.CENTER_VERTICAL)
         top.setPadding(dp(8), dp(10), dp(16), dp(6))
-        val x = TextView(activity)
-        x.text = "✕"
-        x.textSize = 20f
-        x.setTextColor(Color.WHITE)
-        x.gravity = Gravity.CENTER
-        x.background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(0x22FFFFFF) }
+        val x = Icons.box(activity, Ic.CLOSE, Color.WHITE, 22, 44, GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(0x22FFFFFF) })
         x.contentDescription = t("Close", "बंद करें")
         x.setOnClickListener { stop(); close() }
         top.addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
@@ -98,7 +93,7 @@ class WorkoutScreen(
         title.setPadding(dp(12), 0, 0, 0)
         top.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val lock = TextView(activity)
-        lock.text = t("🔒 on-device", "🔒 फ़ोन पर ही")
+        lock.text = t("On-device", "फ़ोन पर ही")
         lock.textSize = 12f
         lock.setTextColor(0xAAFFFFFF.toInt())
         top.addView(lock)

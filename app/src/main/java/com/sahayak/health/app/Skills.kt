@@ -1,17 +1,11 @@
 package com.sahayak.health.app
 
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.AlarmClock
-import android.provider.ContactsContract
 import com.sahayak.health.core.ActivityQuestion
-import com.sahayak.health.core.AppTask
-import com.sahayak.health.core.AppTasks
-import com.sahayak.health.core.ContactMatcher
 import com.sahayak.health.core.Exercises
 import com.sahayak.health.core.WorkoutParser
 import com.sahayak.health.core.GateDecision
@@ -20,7 +14,6 @@ import com.sahayak.health.core.SymptomCare
 import com.sahayak.health.core.Urgency
 import com.sahayak.health.core.ReminderTime
 import com.sahayak.health.core.Repeat
-import com.sahayak.health.core.TextMatch
 import com.sahayak.health.core.TimeResolver
 import com.sahayak.health.core.ToolCall
 import com.sahayak.health.core.Tools
@@ -50,14 +43,14 @@ sealed class Prepared {
     /** Could not prepare; tell the user [message]. */
     data class Failed(val message: String) : Prepared()
 
-    /** The contacts permission is needed first. */
-    object NeedsContactsPermission : Prepared()
-
     /** Show the emergency card (the user still presses call). */
     object ShowEmergency : Prepared()
 
     /** Open the live workout camera, counting [exercise]. */
     data class OpenWorkout(val exercise: String) : Prepared()
+
+    /** Start the symptom check agent's questions, for [area]. */
+    data class SymptomCheck(val area: com.sahayak.health.core.SymptomCheck.Area) : Prepared()
 
     /** Run a sensor health check right here in the chat. */
     data class LabTest(val kind: com.sahayak.health.core.LabIntent.Kind) : Prepared()
@@ -73,11 +66,6 @@ sealed class Prepared {
  */
 class Skills(private val context: Context) {
 
-    private val paymentWords = listOf("pay", "upi", "bank", "wallet", "paytm", "phonepe", "bhim")
-
-    /** Makes a fresh progress listener for a task inside another app (the chat shows its steps). */
-    var appListener: (() -> HealixAccessibility.Listener)? = null
-
     fun prepare(decision: GateDecision, userText: String, hindi: Boolean): Prepared = when (decision) {
         is GateDecision.Block -> Prepared.Failed(decision.reason)
         is GateDecision.Allow -> prepareCall(decision.call, userText, hindi)
@@ -92,18 +80,14 @@ class Skills(private val context: Context) {
             val kind = SymptomCare.match(userText)
             Prepared.RunNow { if (kind != null) SymptomCare.advice(kind, hindi) else SymptomCare.gentleCheck(hindi) }
         }
-        Tools.OPEN_APP -> prepareOpenApp(call.arg("app"), hindi)
         Tools.SET_MEDICINE_REMINDER -> prepareReminder(call.arg("medicine"), call.arg("time"), userText, hindi)
-        Tools.CALL_CONTACT -> prepareContactCall(call.arg("name"), hindi)
         Tools.LOG_WORKOUT -> logWorkout(call.arg("exercise"), call.arg("amount"), userText, hindi)
         Tools.ACTIVITY_SUMMARY -> activity(if (call.arg("period").lowercase().contains("week")) ActivityQuestion.Period.WEEK
             else ActivityQuestion.match(userText) ?: ActivityQuestion.Period.TODAY, hindi)
         Tools.LIVE_WORKOUT -> Prepared.OpenWorkout(Exercises.find(call.arg("exercise")) ?: Exercises.find(userText) ?: "squats")
-        Tools.APP_SEARCH -> appTask(AppTasks.match(userText) ?: appFromArgs(call.arg("app"), call.arg("query"), userText), hindi)
-        Tools.WEB_SEARCH -> appTask(AppTask(AppTask.App.WEB, call.arg("query").ifBlank { userText }, false), hindi)
         Tools.LAB_TEST -> Prepared.LabTest(com.sahayak.health.core.LabIntent.fromArg(call.arg("test"), userText))
-        Tools.SEND_WHATSAPP -> prepareWhatsApp(call.arg("name"), com.sahayak.health.core.PhoneTasks.message(userText) ?: call.arg("message"), hindi)
-        Tools.PHONE_TASK -> preparePhoneTask(call.arg("app"), call.arg("task"), userText, hindi)
+        Tools.SYMPTOM_CHECK -> Prepared.SymptomCheck(
+            com.sahayak.health.core.SymptomCheck.detect(call.arg("complaint") + " " + userText) ?: com.sahayak.health.core.SymptomCheck.Area.OTHER)
         else -> Prepared.Failed(Lang.t(hindi, "I can't do that yet.", "यह मैं अभी नहीं कर सकती।"))
     }
 
@@ -117,7 +101,7 @@ class Skills(private val context: Context) {
         FitnessStore.add(context, e)
         val today = FitnessStore.summary(context, ActivityQuestion.Period.TODAY, hindi)
         val head = Lang.t(hindi, "Logged: ${e.describe(false)}", "दर्ज किया: ${e.describe(true)}")
-        return Prepared.Done("🏋", head, today.lines().drop(1),
+        return Prepared.Done("dumbbell", head, today.lines().drop(1),
             Lang.t(hindi, "Nice! Logged ${e.describe(false)}.", "बढ़िया! ${e.describe(true)} दर्ज कर लिया।"))
     }
 
@@ -125,75 +109,7 @@ class Skills(private val context: Context) {
         FitnessStore.startSteps(context)
         val s = FitnessStore.summary(context, period, hindi)
         val lines = s.lines()
-        return Prepared.Done("📈", lines.first(), lines.drop(1), lines.first())
-    }
-
-    private fun appFromArgs(app: String, query: String, userText: String): AppTask? {
-        val a = app.lowercase()
-        val kind = when {
-            a.contains("music") -> AppTask.App.YT_MUSIC
-            a.contains("you") -> AppTask.App.YOUTUBE
-            a.contains("spotify") -> AppTask.App.SPOTIFY
-            a.contains("map") -> AppTask.App.MAPS
-            a.contains("play") || a.contains("store") -> AppTask.App.PLAY_STORE
-            else -> return null
-        }
-        if (query.isBlank()) return null
-        val t = userText.lowercase()
-        val play = listOf("play", "lagao", "chalao", "bajao", "sunao", "लगाओ", "चलाओ", "बजाओ").any { t.contains(it) }
-        val nav = listOf("navigate", "direction", "rasta", "raasta", "रास्ता", "take me").any { t.contains(it) }
-        return AppTask(kind, query.trim(), if (kind == AppTask.App.MAPS) nav else play && kind != AppTask.App.PLAY_STORE)
-    }
-
-    fun appTask(task: AppTask?, hindi: Boolean): Prepared {
-        if (task == null) return Prepared.Failed(Lang.t(hindi, "Which app, and what should I search for?", "किस ऐप में, और क्या खोजूँ?"))
-        val q = task.query.lowercase()
-        if (paymentWords.any { q.contains(it) }) {
-            return Prepared.Failed(Lang.t(hindi, "I don't do payment or banking tasks.", "मैं पेमेंट या बैंक वाले काम नहीं करती।"))
-        }
-        return Prepared.RunNow { AppControl.run(context, task, hindi, appListener?.invoke()) }
-    }
-
-    // --- whatsapp and tasks inside other apps ------------------------------------------
-
-    private fun prepareWhatsApp(spokenName: String, message: String, hindi: Boolean): Prepared {
-        if (message.isBlank()) return Prepared.Failed(Lang.t(hindi, "What should the message say?", "संदेश में क्या लिखूँ?"))
-        val granted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return Prepared.NeedsContactsPermission
-        val matches = ContactMatcher.find(spokenName, readContacts()) { it.name }.map { it.item }
-        val cancel = Lang.t(hindi, "Okay, I didn't send it.", "ठीक है, मैंने नहीं भेजा।")
-        fun send(c: Contact?) = Choice(
-            if (c == null) Lang.t(hindi, "Open WhatsApp", "व्हाट्सऐप खोलें") else Lang.t(hindi, "Send to ${c.name}", "${c.name} को भेजें"),
-            primary = true, keywords = listOfNotNull(c?.name, "send", "bhejo", "भेजो", "haan", "yes")) {
-            AppControl.whatsApp(context, c?.number, c?.name ?: spokenName, message, hindi, appListener?.invoke())
-        }
-        return when {
-            matches.size == 1 -> Prepared.Ask("💬", Lang.t(hindi, "Send on WhatsApp to ${matches[0].name}?", "${matches[0].name} को व्हाट्सऐप पर भेजें?"),
-                "\u201c$message\u201d", listOf(send(matches[0])), Lang.t(hindi, "Don't send", "न भेजें"), cancel)
-            matches.size > 1 -> Prepared.Ask("💬", Lang.t(hindi, "Who should get it?", "किसे भेजूँ?"), "\u201c$message\u201d",
-                matches.take(4).map { c -> send(c).copy(label = "${c.name} · ${c.number}", primary = false) }, Lang.t(hindi, "Don't send", "न भेजें"), cancel)
-            else -> Prepared.Ask("💬", Lang.t(hindi, "Send on WhatsApp?", "व्हाट्सऐप पर भेजें?"),
-                Lang.t(hindi, "I couldn't find \"$spokenName\" in contacts, so you'll pick the chat. Message: \u201c$message\u201d",
-                    "संपर्कों में \"$spokenName\" नहीं मिला, इसलिए चैट आप चुनेंगे। संदेश: \u201c$message\u201d"),
-                listOf(send(null)), Lang.t(hindi, "Don't send", "न भेजें"), cancel)
-        }
-    }
-
-    private fun preparePhoneTask(appName: String, task: String, userText: String, hindi: Boolean): Prepared {
-        val match = findApp(appName) ?: return Prepared.Failed(Lang.t(hindi, "I couldn't find an app called \"$appName\".", "\"$appName\" नाम का ऐप नहीं मिला।"))
-        val lower = (match.label + " " + match.packageName).lowercase()
-        if (paymentWords.any { lower.contains(it) }) return Prepared.Failed(Lang.t(hindi, "I don't work in payment or banking apps.", "मैं पेमेंट या बैंक वाले ऐप में काम नहीं करती।"))
-        return Prepared.RunNow { AppControl.phoneTask(context, match.packageName, match.label, task.ifBlank { userText }, userText, hindi, appListener?.invoke()) }
-    }
-
-    private fun findApp(spokenName: String): App? {
-        val pm = context.packageManager
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(launcher, 0)
-            .map { App(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
-            .filter { it.packageName != context.packageName }
-            .distinctBy { it.packageName }
-        return TextMatch.best(spokenName, apps, { it.label })
+        return Prepared.Done("chart", lines.first(), lines.drop(1), lines.first())
     }
 
     // --- set_medicine_reminder -------------------------------------------------
@@ -227,7 +143,7 @@ class Skills(private val context: Context) {
                 "$whenText · अगली बार $inText। रोज़, या सिर्फ़ एक बार?")
         }
         return Prepared.Ask(
-            icon = "💊",
+            icon = "pill",
             title = Lang.t(hindi, "Reminder: $medicine", "याद दिलाना: $medicine"),
             detail = detail,
             choices = choices,
@@ -271,110 +187,13 @@ class Skills(private val context: Context) {
         val whenText = TimeResolver.spoken(time, hindi)
         return try {
             context.startActivity(intent)
+            HealthLog.addReminder(context, medicine, "%02d:%02d".format(time.hour, time.minute), everyDay)
             if (everyDay) Lang.t(hindi, "Done. I'll remind you to take $medicine every day at $whenText.",
                 "हो गया। मैं आपको रोज़ $whenText $medicine की याद दिलाऊँगी।")
             else Lang.t(hindi, "Done. I'll remind you to take $medicine at $whenText.",
                 "हो गया। मैं आपको $whenText $medicine की याद दिलाऊँगी।")
         } catch (e: ActivityNotFoundException) {
             Lang.t(hindi, "This phone has no clock app that accepts reminders.", "इस फ़ोन में अलार्म वाला घड़ी ऐप नहीं मिला।")
-        }
-    }
-
-    // --- call_contact ----------------------------------------------------------
-
-    private data class Contact(val name: String, val number: String)
-
-    private fun prepareContactCall(spokenName: String, hindi: Boolean): Prepared {
-        val granted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) return Prepared.NeedsContactsPermission
-        val contacts = readContacts()
-        if (contacts.isEmpty()) {
-            return Prepared.Failed(Lang.t(hindi, "I can't find any contacts with phone numbers.", "फ़ोन में कोई नंबर वाला संपर्क नहीं मिला।"))
-        }
-        val matches = ContactMatcher.find(spokenName, contacts) { it.name }.map { it.item }
-        val cancel = Lang.t(hindi, "Okay, I won't call.", "ठीक है, मैं फ़ोन नहीं करूँगी।")
-        return when {
-            matches.isEmpty() -> Prepared.Failed(Lang.t(hindi,
-                "I couldn't find \"$spokenName\" in your contacts. Try the name as it's saved in your phone.",
-                "आपके संपर्कों में \"$spokenName\" नहीं मिला। जिस नाम से नंबर सेव है, वही बोलिए।"))
-            matches.size == 1 -> {
-                val c = matches.first()
-                Prepared.Ask(
-                    icon = "📞",
-                    title = Lang.t(hindi, "Call ${c.name}?", "${c.name} को फ़ोन करें?"),
-                    detail = c.number,
-                    choices = listOf(Choice(Lang.t(hindi, "Call", "फ़ोन करें"), primary = true) { dial(c, hindi) }),
-                    cancelLabel = Lang.t(hindi, "Cancel", "रहने दें"),
-                    cancelMessage = cancel,
-                )
-            }
-            else -> Prepared.Ask(
-                icon = "📞",
-                title = Lang.t(hindi, "Which one should I call?", "किसे फ़ोन करूँ?"),
-                detail = Lang.t(hindi, "More than one contact fits \"$spokenName\".", "\"$spokenName\" से कई संपर्क मिलते हैं।"),
-                choices = matches.map { c -> Choice("${c.name} · ${c.number}", primary = false, keywords = listOf(c.name)) { dial(c, hindi) } },
-                cancelLabel = Lang.t(hindi, "Cancel", "रहने दें"),
-                cancelMessage = cancel,
-            )
-        }
-    }
-
-    private fun readContacts(): List<Contact> {
-        val list = mutableListOf<Contact>()
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER,
-        )
-        context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null,
-        )?.use { c ->
-            while (c.moveToNext()) {
-                val name = c.getString(0) ?: continue
-                val number = c.getString(1) ?: continue
-                list.add(Contact(name, number))
-            }
-        }
-        return list.distinctBy { it.name }
-    }
-
-    /** Opens the dialer with the number filled in. The user presses the green button to call. */
-    private fun dial(contact: Contact, hindi: Boolean): String {
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(contact.number)))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            context.startActivity(intent)
-            Lang.t(hindi, "Opening the dialer for ${contact.name}. Press the green button to call.",
-                "${contact.name} का नंबर डायलर में खुल गया है। फ़ोन करने के लिए हरा बटन दबाइए।")
-        } catch (e: ActivityNotFoundException) {
-            Lang.t(hindi, "This phone has no dialer app.", "इस फ़ोन में डायलर ऐप नहीं मिला।")
-        }
-    }
-
-    // --- open_app ----------------------------------------------------------------
-
-    private data class App(val label: String, val packageName: String)
-
-    private fun prepareOpenApp(spokenName: String, hindi: Boolean): Prepared {
-        val pm = context.packageManager
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(launcher, 0)
-            .map { App(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
-            .filter { it.packageName != context.packageName }
-            .distinctBy { it.packageName }
-        val match = TextMatch.best(spokenName, apps, { it.label })
-            ?: return Prepared.Failed(Lang.t(hindi, "I couldn't find an app called \"$spokenName\".", "\"$spokenName\" नाम का ऐप नहीं मिला।"))
-        val lower = (match.label + " " + match.packageName).lowercase()
-        if (paymentWords.any { lower.contains(it) }) {
-            return Prepared.Failed(Lang.t(hindi, "I don't open payment or banking apps.", "मैं पेमेंट या बैंक वाले ऐप नहीं खोलती।"))
-        }
-        return Prepared.RunNow {
-            val intent = pm.getLaunchIntentForPackage(match.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent == null) Lang.t(hindi, "I couldn't open ${match.label}.", "${match.label} नहीं खुल पाया।")
-            else {
-                context.startActivity(intent)
-                Lang.t(hindi, "Opening ${match.label}.", "${match.label} खोल रही हूँ।")
-            }
         }
     }
 

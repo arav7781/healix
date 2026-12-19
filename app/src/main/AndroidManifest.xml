@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Healix (formerly Sahayak), phase 1 v0.4. RULE: never add android.permission.INTERNET (see CLAUDE.md).
+  Healix (formerly Sahayak), v0.6: an offline health app. RULE: never add android.permission.INTERNET (see CLAUDE.md).
   The app opens model download pages in the phone's browser instead.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- To find the person to call by name. Asked for the first time you ask to call someone. -->
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- To create medicine reminders in the phone's Clock app. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- To hear you when you tap the orb or the mic. Asked for the first time you tap it. -->
+    <!-- To hear you when you tap the mic. Asked for the first time you tap it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Health checks: the camera (and flash as a torch) reads skin colour for heart rate.
          Asked for the first time you start a camera check. Pictures are never saved or sent. -->
@@ -29,19 +27,15 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
-    <!-- Apps this app needs to see (Android 11+ hides other apps unless listed). -->
+    <!-- The phone's own apps that Healix hands things to: the Clock (medicine reminders),
+         the dialer (112 and helplines, you press call), speech recognition and voices. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>
-        <!-- The phone's speech recognizer and text-to-speech voices. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -50,22 +44,6 @@
         </intent>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-        <!-- Apps Healix can search in when you ask ("play bhajans on YouTube"). -->
-        <package android:name="com.google.android.youtube" />
-        <package android:name="com.google.android.apps.youtube.music" />
-        <package android:name="com.spotify.music" />
-        <package android:name="com.google.android.apps.maps" />
-        <package android:name="com.android.vending" />
-        <package android:name="com.whatsapp" />
-        <package android:name="com.whatsapp.w4b" />
-        <!-- "Play X on Spotify / YouTube Music" straight from Healix, without tapping. -->
-        <intent>
-            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -101,20 +79,5 @@
                 android:value="On-device AI assistant finishing a task the user started" />
         </service>
 
-        <!-- Optional, off until you turn it on in Settings > Accessibility: taps the first
-             YouTube / YouTube Music result after you ask Healix to play something. It only
-             receives events from those two apps (res/xml/healix_accessibility.xml). -->
-        <service
-            android:name="com.sahayak.health.app.HealixAccessibility"
-            android:exported="true"
-            android:label="Healix: play on YouTube"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/healix_accessibility" />
-        </service>
     </application>
 </manifest>

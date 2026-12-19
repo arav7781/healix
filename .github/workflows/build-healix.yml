@@ -1,13 +1,15 @@
 # Builds the Healix APK with the model inside, on GitHub's computers (they can reach
 # huggingface.co). Run it from the Actions tab: "Build Healix APK" > Run workflow.
 # The finished APK (about 1 GB) is under the run's Artifacts.
+# Without the HEALIX_KEYSTORE_B64 secret the APK gets a new signing key, so uninstall an
+# older Healix from the phone before installing it.
 name: Build Healix APK
 on:
   workflow_dispatch:
     inputs:
       model_file:
         description: GGUF file name in the model repo
-        default: Qwen3.5-2B-UD-Q2_K_XL.gguf
+        default: Qwen3.5-2B-UD-IQ3_XXS.gguf
       model_repo:
         description: Hugging Face repo
         default: unsloth/Qwen3.5-2B-GGUF

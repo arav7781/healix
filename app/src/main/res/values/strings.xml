@@ -1,4 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_description">Lets Healix finish a task you ask for inside another app, like playing a song on YouTube or sending a WhatsApp message you approved. Healix reads the screen and taps only while that task runs (up to one minute), shows a banner with a Stop button the whole time, and does nothing otherwise. It never pays or buys, only types words you said, stops before anything that would reach other people unless you said yes in Healix, and keeps nothing it reads. You can turn it off here at any time.</string>
 </resources>

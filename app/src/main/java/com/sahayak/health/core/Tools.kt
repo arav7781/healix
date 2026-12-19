@@ -24,19 +24,14 @@ data class ToolCall(val tool: String, val args: Map<String, String>) {
 
 object Tools {
     const val SET_MEDICINE_REMINDER = "set_medicine_reminder"
-    const val CALL_CONTACT = "call_contact"
-    const val OPEN_APP = "open_app"
     const val REPLY = "reply"
     const val EMERGENCY_HELP = "emergency_help"
     const val HEALTH_INFO = "health_info"
     const val LOG_WORKOUT = "log_workout"
     const val ACTIVITY_SUMMARY = "activity_summary"
     const val LIVE_WORKOUT = "live_workout"
-    const val APP_SEARCH = "app_search"
-    const val WEB_SEARCH = "web_search"
-    const val SEND_WHATSAPP = "send_whatsapp"
-    const val PHONE_TASK = "phone_task"
     const val LAB_TEST = "lab_test"
+    const val SYMPTOM_CHECK = "symptom_check"
 
     val all: List<ToolSpec> = listOf(
         ToolSpec(
@@ -48,23 +43,13 @@ object Tools {
             ),
         ),
         ToolSpec(
-            CALL_CONTACT,
-            "Phone a person from the user's contacts.",
-            listOf(ParamSpec("name", "The person's name or relation, as the user said it")),
-        ),
-        ToolSpec(
-            OPEN_APP,
-            "Open an app that is installed on the phone.",
-            listOf(ParamSpec("app", "The app's name, for example WhatsApp, YouTube or Camera")),
-        ),
-        ToolSpec(
             EMERGENCY_HELP,
             "The user feels very unwell, is hurt, or asks for urgent help.",
             emptyList(),
         ),
         ToolSpec(
             HEALTH_INFO,
-            "Any question about symptoms, medicines, food, sleep, exercise or health; the health guide answers it.",
+            "A question about medicines, food, sleep, exercise or health; the health guide answers it.",
             listOf(ParamSpec("topic", "What the question is about, in a few words")),
         ),
         ToolSpec(
@@ -86,38 +71,14 @@ object Tools {
             listOf(ParamSpec("exercise", "The exercise to count, for example squats or push-ups")),
         ),
         ToolSpec(
-            APP_SEARCH,
-            "Search or play something inside an app: YouTube, YouTube Music, Spotify, Google Maps or Play Store.",
-            listOf(
-                ParamSpec("app", "The app, for example YouTube"),
-                ParamSpec("query", "What to search for or play"),
-            ),
-        ),
-        ToolSpec(
-            SEND_WHATSAPP,
-            "Send a WhatsApp message to a contact (Healix asks the user before sending).",
-            listOf(
-                ParamSpec("name", "The person's name or relation, as the user said it"),
-                ParamSpec("message", "The message, in the user's own words", maxLength = 200),
-            ),
-        ),
-        ToolSpec(
-            PHONE_TASK,
-            "Do a task inside another app, like showing messages in Instagram or opening a chat.",
-            listOf(
-                ParamSpec("app", "The app, for example Instagram"),
-                ParamSpec("task", "What to do inside it, in the user's words", maxLength = 120),
-            ),
+            SYMPTOM_CHECK,
+            "The user describes how they feel or a symptom; Healix asks a few questions and says how urgent it is.",
+            listOf(ParamSpec("complaint", "The main symptom in a few words, for example fever or stomach pain")),
         ),
         ToolSpec(
             LAB_TEST,
-            "Run a free health check with the phone's sensors: heart_rate, face_heart_rate, breathing, sit_to_stand or near_vision.",
-            listOf(ParamSpec("test", "heart_rate, face_heart_rate, breathing, sit_to_stand or near_vision")),
-        ),
-        ToolSpec(
-            WEB_SEARCH,
-            "Search the web in the phone's browser.",
-            listOf(ParamSpec("query", "What to search for")),
+            "Run a health check with the phone's sensors.",
+            listOf(ParamSpec("test", "heart_rate, breathing, sit_to_stand, walk_test, balance, steadiness, tapping, reaction or near_vision")),
         ),
         ToolSpec(
             REPLY,

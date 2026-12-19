@@ -1,13 +1,40 @@
 <p align="center"><img src="docs/healix-banner.png" alt="Healix: offline health companion for Android. Your Health. Our Care." width="100%"></p>
 
-# Healix v0.5: offline AI health and fitness companion for Android
+# Healix v0.6: offline health app for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.5 installs over earlier versions (same package, com.sahayak.health, and the same
+v0.6 installs over earlier versions (same package, com.sahayak.health, and the same
 test key), so your imported model and settings stay.
 
-## What's new in v0.5
+## What's new in v0.6
+- **A focused health app.** Four tabs: **Home** (how you feel today, quick checks, your latest
+  results), **Checks** (phone-sensor health checks), **Record** (every result over time) and
+  **Ask** (the assistant). Opening other apps, calls, WhatsApp and clock questions are gone,
+  and so is the accessibility service.
+- **Symptom check agent.** Tell Healix what's wrong ("2 din se bukhar hai"). It asks about
+  warning signs for that complaint, who it's for, how long and how bad, and your conditions,
+  then gives one of four answers: get emergency help now, see a doctor today, see a doctor in a
+  day or two, or care at home and watch. With what to do, what to watch for and a note for the
+  doctor. It never names a disease or a medicine. The rules are plain code (core/SymptomCheck)
+  and covered by evals.
+- **Five new phone checks**, chosen from published studies: a walk test (Timed Up and Go, with
+  the CDC STEADI 12-second fall-risk mark), balance (body sway), hand steadiness (shake at 3 to
+  12 Hz), finger tapping speed and reaction time. Heart rate variability from the fingertip
+  check is now saved too.
+- **Your record**: each check over time with the usual range shaded behind the line (readings
+  outside it drawn as triangles, not only in colour), symptom checks, medicine reminders and
+  activity; copy a summary for your doctor.
+- **First-run walkthrough** that explains the symptom check, how to take each check well, where
+  your record lives and what Healix can't do; reopen it from Settings, Guide.
+- **Healix's own look** from the new logo: navy, ocean blue, sky, teal and leaf green; drawn
+  line icons instead of emoji; the Healix mark turns and pulses while the assistant answers.
+- **Faster start.** The assistant's instructions are much shorter (9 skills instead of 14,
+  7 examples instead of 13), so the one-time "getting ready" step at first start takes less
+  time, and every other part of the app works while it runs.
+- **Hindi screens**: choose English or हिंदी in the walkthrough or Settings.
+
+## What came in v0.5
 - **Healix finishes tasks inside apps, not just opens them.** "Play Hanuman Chalisa on
   YouTube" plays the video; "WhatsApp pe Papa ko bolo ki main 8 baje aaunga" sends that
   message after you tap Send in Healix; "open Instagram and show my messages" works step by
@@ -118,8 +145,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.5.1.apk` to your phone and open it, or use
-`adb install -r Healix-v0.5.1.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.6.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.6.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -192,7 +219,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.5.1.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.6.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

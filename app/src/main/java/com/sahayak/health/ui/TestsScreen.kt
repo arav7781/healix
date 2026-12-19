@@ -32,7 +32,7 @@ class TestsScreen(private val activity: Activity) : Screen {
         val b = opts.button(if (running) "Running… ${outcomes.size}/${ToolTests.cases.size}" else "Run the ${ToolTests.cases.size} tests") { runAll() }
         b.isEnabled = !running && EngineHolder.engine != null && !EngineHolder.busy
         if (EngineHolder.engine == null) opts.muted("Load a model first (it loads by itself once a model file is in place).")
-        if (error.isNotEmpty()) opts.text("⚠️ $error", color = Ui.DANGER)
+        if (error.isNotEmpty()) opts.text("$error", color = Ui.DANGER)
 
         if (outcomes.isNotEmpty()) {
             val passed = outcomes.count { it.passed }
@@ -41,13 +41,13 @@ class TestsScreen(private val activity: Activity) : Screen {
             if (outcomes.size == ToolTests.cases.size) {
                 val ok = passed >= ToolTests.GATE_PASS_COUNT
                 res.text(
-                    if (ok) "✅ Meets the Phase 1 gate." else "❌ Below the gate. Copy the results and share them so the prompt or model can be tuned.",
+                    if (ok) "Meets the gate." else "Below the gate. Copy the results and share them so the prompt or model can be tuned.",
                     bold = true, color = if (ok) Ui.ACCENT else Ui.DANGER,
                 )
             }
             outcomes.forEach { o ->
                 val c = col.card()
-                c.text("${if (o.passed) "✅" else "❌"} ${o.case.input}", bold = true)
+                c.text("${if (o.passed) "Pass" else "Fail"} · ${o.case.input}", bold = true)
                 c.muted("expected ${o.case.tool} · got ${o.got.ifEmpty { "(nothing)" }}")
                 if (!o.passed) c.muted("why: ${o.why}")
                 o.stats?.let { c.muted("${(it.timeToFirstTokenMs / 1000).f1()} s to first word, ${it.tokensPerSecond.f1()} tokens/s") }

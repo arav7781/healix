@@ -408,7 +408,7 @@ class VisionTest(private val random: java.util.Random = java.util.Random(), star
 
 /** Which health check a spoken or typed request asks for. */
 object LabIntent {
-    enum class Kind { MENU, FINGER_PULSE, FACE_PULSE, BREATHING, SIT_TO_STAND, NEAR_VISION }
+    enum class Kind { MENU, FINGER_PULSE, FACE_PULSE, BREATHING, SIT_TO_STAND, NEAR_VISION, WALK_TEST, BALANCE, STEADINESS, TAPPING, REACTION }
 
     private fun has(t: String, words: List<String>) = words.any { t.contains(it) }
 
@@ -416,6 +416,11 @@ object LabIntent {
     fun fromArg(arg: String, userText: String): Kind {
         val a = arg.lowercase()
         return when {
+            "walk" in a || "tug" in a || "up_and_go" in a -> Kind.WALK_TEST
+            "balance" in a -> Kind.BALANCE
+            "steadi" in a || "tremor" in a || "shak" in a -> Kind.STEADINESS
+            "tap" in a -> Kind.TAPPING
+            "reaction" in a || "reflex" in a -> Kind.REACTION
             "face" in a -> Kind.FACE_PULSE
             "heart" in a || "pulse" in a -> Kind.FINGER_PULSE
             "breath" in a -> Kind.BREATHING
@@ -433,7 +438,17 @@ object LabIntent {
         val stand = listOf("sit to stand", "sit-to-stand", "leg strength", "chair stand", "pair ki taakat", "pairon ki", "पैरों की ताक़त", "पैरों की ताकत", "uth baith", "उठ-बैठ", "उठक")
         val vision = listOf("vision", "eye test", "eyesight", "eye check", "aankh", "ankh", "आँख", "आंख", "nazar", "नज़र", "नजर")
         val test = listOf("check", "test", "measure", "jaanch", "janch", "जाँच", "जांच", "naap", "नाप", "dekho", "batao", "kitni", "kitna", "कितनी", "कितना", "how")
+        val walk = listOf("walk test", "up and go", "timed up", "fall risk", "falls check", "girne ka", "गिरने", "chalne ki jaanch", "चलने की जाँच")
+        val balance = listOf("balance", "santulan", "संतुलन")
+        val steady = listOf("tremor", "shaking hand", "hand shake", "hands shake", "steadiness", "kaanpte", "kaanpna", "haath kaanp", "हाथ काँप", "काँपना", "कंपन")
+        val tapping = listOf("tapping", "tap test", "finger speed", "उँगली की रफ़्तार")
+        val reaction = listOf("reaction time", "reflex", "reaction test", "प्रतिक्रिया")
         return when {
+            has(t, walk) -> Kind.WALK_TEST
+            has(t, balance) && (has(t, test) || t.contains("my balance")) -> Kind.BALANCE
+            has(t, steady) -> Kind.STEADINESS
+            has(t, tapping) -> Kind.TAPPING
+            has(t, reaction) -> Kind.REACTION
             has(t, pulse) && has(t, face) -> Kind.FACE_PULSE
             has(t, pulse) && has(t, test) -> Kind.FINGER_PULSE
             has(t, breath) && has(t, test) -> Kind.BREATHING

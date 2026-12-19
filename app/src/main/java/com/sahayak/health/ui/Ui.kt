@@ -20,16 +20,17 @@ import android.widget.Toast
  * (No Jetpack libraries: the app depends on nothing but Android itself.)
  */
 object Ui {
-    const val ACCENT = 0xFF1E7A3C.toInt()      // Healix green
-    const val ACCENT_LIGHT = 0xFFE6F4EA.toInt()
-    const val CARD = 0xFFF4F6F5.toInt()
-    const val TEXT = 0xFF1C1F1E.toInt()
-    const val MUTED = 0xFF5B6461.toInt()
-    const val DANGER = 0xFFB3261E.toInt()
-    const val DANGER_LIGHT = 0xFFFCE8E6.toInt()
-    const val USER_BUBBLE = 0xFFFFE9D6.toInt()
+    // Healix theme, from the logo: deep navy, ocean blue, sky, teal and leaf green.
+    const val ACCENT = 0xFF0A74B9.toInt()      // Healix blue (white text on it passes WCAG AA)
+    const val ACCENT_LIGHT = 0xFFE5F2FB.toInt()
+    const val CARD = 0xFFF2F6FA.toInt()
+    const val TEXT = 0xFF0F1E3A.toInt()
+    const val MUTED = 0xFF55647A.toInt()
+    const val DANGER = 0xFFC0262D.toInt()
+    const val DANGER_LIGHT = 0xFFFDECEC.toInt()
+    const val USER_BUBBLE = 0xFFE5F2FB.toInt()
     const val NAVY = 0xFF0B2A5B.toInt()
-    const val SAFFRON = 0xFFFF7A1A.toInt()
+    const val SAFFRON = 0xFF0E9F94.toInt()   // graph line (Healix teal)
 
     fun dp(context: Context, v: Int): Int = (v * context.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -107,6 +108,8 @@ open class Column(val context: Context, val target: LinearLayout) {
         b.setAllCaps(false)
         b.textSize = 17f
         b.minHeight = dp(52)
+        b.stateListAnimator = null
+        b.elevation = 0f
         b.setTextColor(if (primary) Color.WHITE else Ui.ACCENT)
         b.background = if (primary) Ui.rounded(Ui.ACCENT, 26, context) else Ui.rounded(Color.WHITE, 26, context, Ui.ACCENT)
         b.setOnClickListener { onClick() }
@@ -118,8 +121,8 @@ open class Column(val context: Context, val target: LinearLayout) {
     fun card(heading: String? = null, color: Int = Ui.CARD): Column {
         val box = LinearLayout(context)
         box.orientation = LinearLayout.VERTICAL
-        box.background = Ui.rounded(color, 16, context)
-        box.setPadding(dp(14), dp(10), dp(14), dp(14))
+        box.background = if (color == Color.WHITE) Ui.rounded(color, 20, context, 0xFFE2E9F1.toInt()) else Ui.rounded(color, 20, context)
+        box.setPadding(dp(16), dp(12), dp(16), dp(16))
         add(box, 12)
         val c = Column(context, box)
         if (heading != null) c.heading(heading)

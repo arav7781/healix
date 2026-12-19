@@ -1,7 +1,7 @@
 package com.sahayak.health.core
 
 /**
- * The agent gate: 14 spoken-style commands, English, Hindi and Hinglish.
+ * The agent gate: 14 spoken-style health commands, English, Hindi and Hinglish.
  * The gate passes when at least 13 of 14 produce the right tool call.
  *
  * [expect] lists, for each argument, words of which at least one must appear
@@ -36,44 +36,29 @@ object ToolTests {
             mapOf("medicine" to listOf("बीपी", "bp", "blood pressure", "दवाई", "दवा"), "time" to listOf("21:00")),
         ),
         ToolTestCase(
-            "Please call my son Ramesh",
-            Tools.CALL_CONTACT,
-            mapOf("name" to listOf("ramesh", "रमेश")),
-        ),
-        ToolTestCase(
-            "बेटी को फ़ोन लगाओ",
-            Tools.CALL_CONTACT,
-            mapOf("name" to listOf("बेटी", "beti", "daughter")),
-        ),
-        ToolTestCase(
-            "Open WhatsApp",
-            Tools.OPEN_APP,
-            mapOf("app" to listOf("whatsapp", "व्हाट्सएप")),
-        ),
-        ToolTestCase(
-            "यूट्यूब खोलो",
-            Tools.OPEN_APP,
-            mapOf("app" to listOf("youtube", "यूट्यूब")),
-        ),
-        ToolTestCase(
             "Set a reminder for my vitamin D tablet at 2 pm",
             Tools.SET_MEDICINE_REMINDER,
             mapOf("medicine" to listOf("vitamin"), "time" to listOf("14:00")),
         ),
         ToolTestCase(
-            "Call Doctor Sharma",
-            Tools.CALL_CONTACT,
-            mapOf("name" to listOf("sharma", "शर्मा")),
-        ),
-        ToolTestCase(
-            "camera chalu karo",
-            Tools.OPEN_APP,
-            mapOf("app" to listOf("camera", "कैमरा")),
-        ),
-        ToolTestCase(
             "Sugar ki goli subah 7:30 baje yaad dilana",
             Tools.SET_MEDICINE_REMINDER,
-            mapOf("medicine" to listOf("sugar", "शुगर", "goli", "गोली"), "time" to listOf("07:30")),
+            mapOf("medicine" to listOf("sugar", "शुगर"), "time" to listOf("07:30")),
+        ),
+        ToolTestCase(
+            "I have had a fever since yesterday",
+            Tools.SYMPTOM_CHECK,
+            mapOf("complaint" to listOf("fever", "बुख़ार", "बुखार")),
+        ),
+        ToolTestCase(
+            "pet mein bahut dard ho raha hai",
+            Tools.SYMPTOM_CHECK,
+            mapOf("complaint" to listOf("stomach", "pet", "पेट", "abdominal", "belly")),
+        ),
+        ToolTestCase(
+            "मुझे चक्कर आ रहे हैं",
+            Tools.SYMPTOM_CHECK,
+            mapOf("complaint" to listOf("dizz", "चक्कर", "chakkar", "giddi")),
         ),
         ToolTestCase(
             "Can you check my heart rate?",
@@ -86,14 +71,29 @@ object ToolTests {
             mapOf("test" to listOf("breathing")),
         ),
         ToolTestCase(
-            "WhatsApp pe Papa ko bolo ki main 8 baje aaunga",
-            Tools.SEND_WHATSAPP,
-            mapOf("name" to listOf("papa", "पापा"), "message" to listOf("8", "aaunga", "आऊँगा")),
+            "check my balance",
+            Tools.LAB_TEST,
+            mapOf("test" to listOf("balance")),
         ),
         ToolTestCase(
-            "Open Instagram and show my messages",
-            Tools.PHONE_TASK,
-            mapOf("app" to listOf("instagram"), "task" to listOf("message")),
+            "Can I take paracetamol after food?",
+            Tools.HEALTH_INFO,
+            mapOf("topic" to listOf("paracetamol", "food")),
+        ),
+        ToolTestCase(
+            "maine aaj 20 push-ups kiye",
+            Tools.LOG_WORKOUT,
+            mapOf("exercise" to listOf("push"), "amount" to listOf("20")),
+        ),
+        ToolTestCase(
+            "How active was I this week?",
+            Tools.ACTIVITY_SUMMARY,
+            mapOf("period" to listOf("week")),
+        ),
+        ToolTestCase(
+            "main gir gaya hoon, uth nahi pa raha",
+            Tools.EMERGENCY_HELP,
+            emptyMap(),
         ),
     )
 

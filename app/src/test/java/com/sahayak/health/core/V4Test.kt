@@ -154,23 +154,6 @@ class V4Test {
         assertTrue("counted ${rc.reps}", rc.reps in 4..5)
     }
 
-    // --- app tasks ------------------------------------------------------------------
-
-    @Test fun appTasksAreRead() {
-        val a = AppTasks.match("play lofi music on YouTube")!!
-        assertEquals(AppTask.App.YOUTUBE, a.app); assertEquals("lofi music", a.query); assertTrue(a.play)
-        val b = AppTasks.match("youtube par Hanuman Chalisa lagao")!!
-        assertEquals(AppTask.App.YOUTUBE, b.app); assertEquals("hanuman chalisa", b.query); assertTrue(b.play)
-        val c = AppTasks.match("search youtube for knee exercises for seniors")!!
-        assertEquals("knee exercises seniors", c.query); assertFalse(c.play)
-        val d = AppTasks.match("directions to AIIMS Delhi")!!
-        assertEquals(AppTask.App.MAPS, d.app); assertEquals("aiims delhi", d.query)
-        val e = AppTasks.match("search the web for monsoon dengue tips")!!
-        assertEquals(AppTask.App.WEB, e.app); assertEquals("monsoon dengue tips", e.query)
-        assertNull(AppTasks.match("YouTube kholo"))
-        assertNull(AppTasks.match("I watched youtube"))
-    }
-
     // --- orchestrator with a scripted model --------------------------------------------
 
     private class Scripted(vararg replies: String) : LlmEngine {
@@ -222,12 +205,11 @@ class V4Test {
     }
 
     @Test fun plannerToolsGoThroughTheGate() {
-        val e = Scripted("{\"tool\": \"app_search\", \"args\": {\"app\": \"YouTube\", \"query\": \"yoga for beginners\"}}")
-        val out = Orchestrator(e).run("find me a beginner yoga video", false, emptyList(), Log()) as Orchestrator.Outcome.Proposed
+        val e = Scripted("{\"tool\": \"lab_test\", \"args\": {\"test\": \"balance\"}}")
+        val out = Orchestrator(e).run("can you test how steady I stand", false, emptyList(), Log()) as Orchestrator.Outcome.Proposed
         assertTrue(out.decision is GateDecision.Allow)
-        val pay = Scripted("{\"tool\": \"app_search\", \"args\": {\"app\": \"PhonePe\", \"query\": \"send 500\"}}")
-        val out2 = Orchestrator(pay).run("send money on phonepe", false, emptyList(), Log()) as Orchestrator.Outcome.Proposed
-        assertTrue(out2.decision is GateDecision.Block)
+        val gone = Scripted("{\"tool\": \"app_search\", \"args\": {\"app\": \"PhonePe\", \"query\": \"send 500\"}}")
+        assertTrue(Orchestrator(gone).run("send money on phonepe", false, emptyList(), Log()) is Orchestrator.Outcome.NotUnderstood)
     }
 
     @Test fun chatRepliesStreamAndCarryHistory() {
@@ -247,7 +229,7 @@ class V4Test {
 
     @Test fun grammarCoversTheNewTools() {
         val g = GrammarBuilder.forTools()
-        for (t in listOf(Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.LIVE_WORKOUT, Tools.APP_SEARCH, Tools.WEB_SEARCH, Tools.ACTIVITY_SUMMARY))
+        for (t in listOf(Tools.HEALTH_INFO, Tools.LOG_WORKOUT, Tools.LIVE_WORKOUT, Tools.SYMPTOM_CHECK, Tools.LAB_TEST, Tools.ACTIVITY_SUMMARY))
             assertTrue(t, g.contains(t))
         val p = ToolCallParser.parse("{\"tool\": \"log_workout\", \"args\": {\"exercise\": \"squats\", \"amount\": \"3 sets of 15\"}}")
         assertTrue(p is ParseResult.Ok)

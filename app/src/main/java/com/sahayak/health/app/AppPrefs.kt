@@ -46,7 +46,15 @@ object AppPrefs {
     /** Daily step goal for the activity summary. */
     fun stepGoal(c: Context) = p(c).getInt("step_goal", 6000)
 
-    /** Whether the person has read what app control does (shown before the Settings page). */
-    fun sawAppControlNotice(c: Context) = p(c).getBoolean("app_control_notice", false)
-    fun setSawAppControlNotice(c: Context) = p(c).edit().putBoolean("app_control_notice", true).apply()
+    /** The first-run walkthrough was seen. */
+    fun onboarded(c: Context) = p(c).getBoolean("onboarded_v6", false)
+    fun setOnboarded(c: Context) = p(c).edit().putBoolean("onboarded_v6", true).apply()
+
+    /** Screens in Hindi (true) or English (false). Chosen in the walkthrough. */
+    fun hindiUi(c: Context) = p(c).getBoolean("hindi_ui", false)
+    fun setHindiUi(c: Context, v: Boolean) = p(c).edit().putBoolean("hindi_ui", v).apply()
+
+    /** Age group for the symptom check and the checks' typical ranges: UNDER_5, CHILD, ADULT, OLDER or "". */
+    fun ageGroup(c: Context) = p(c).getString("age_group", "") ?: ""
+    fun setAgeGroup(c: Context, v: String) = p(c).edit().putString("age_group", v).apply()
 }

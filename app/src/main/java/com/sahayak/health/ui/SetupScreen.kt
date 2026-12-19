@@ -26,9 +26,9 @@ class SetupScreen(private val activity: Activity, private val voiceInfo: () -> S
 
         val privacy = col.card("Privacy")
         if (DeviceStats.hasNoInternetPermission(activity)) {
-            privacy.text("✅ This app has no internet permission. Nothing you type can leave the phone.")
+            privacy.text("This app has no internet permission. Nothing you type can leave the phone.")
         } else {
-            privacy.text("⚠️ This build has the internet permission. It should not.", color = Ui.DANGER)
+            privacy.text("Warning: this build has the internet permission. It should not.", color = Ui.DANGER)
         }
 
         val a = col.card("Assistant")
@@ -65,7 +65,7 @@ class SetupScreen(private val activity: Activity, private val voiceInfo: () -> S
         } else {
             files.forEach { f ->
                 val built = if (f.name == ModelFiles.BUNDLED_FILE) "  · built into the app" else ""
-                model.text("📄 ${ModelFiles.displayName(f)}  (${f.length() / 1024 / 1024} MB)$built")
+                model.text("${ModelFiles.displayName(f)}  (${f.length() / 1024 / 1024} MB)$built")
             }
         }
         model.muted("Status: ${EngineHolder.status}")

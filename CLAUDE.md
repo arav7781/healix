@@ -1,9 +1,11 @@
 # Healix (formerly Sahayak): rules for Claude Code in this project
 
 Healix is an offline, voice-first health companion for Android, for older people and
-their families in India. v0.5: in-app agent (core/ScreenAgent: ScreenGuard, Recipes, ScreenPrompt;
-app/HealixAccessibility runs it), lab checks inline in the chat (LabScreen inline=true), new look (ui/Fx:
-AuroraView, glass, springs; no orb), faster engine sampling (sample_fast), agent evals (test AgentEvalTest).
+their families in India. v0.6: a health app with four tabs (MainActivity: ui/HomeScreen, ui/LabScreen as Checks,
+ui/TrackScreen as Record, ui/ChatScreen as Ask), the symptom check agent (core/SymptomCheck rules, ui/SymptomFlow card),
+new movement checks (core/Mobility), the health record (app/HealthLog, app/LabStore), a walkthrough (ui/Onboarding),
+the Healix theme (ui/Fx, ui/Widgets, ui/Icons: drawn icons, no emoji), agent evals (test AgentEvalTest).
+App control, calls, WhatsApp and the accessibility service were removed in v0.6.
 v0.4: clean chat (ui/ChatScreen) with inline agent steps, a "+" sheet and
 model picker; core/Orchestrator (triage → knowledge from core/HealthGuide → writer → ReplyGuard
 safety per sentence, or planner → tool), sentence-streamed TTS (core/SentenceStream), fitness
@@ -28,13 +30,9 @@ The package id stays com.sahayak.health so updates install over v0.1; only visib
 - In the background, nothing that opens another app or needs a yes runs; it waits for resume.
 - The writer only gets checked notes from core/HealthGuide; every sentence passes core ReplyGuard
   (no doses, frequencies, medicine changes, new drug names, diagnoses) before it is shown or spoken.
-- HealixAccessibility acts only while a task the user asked for runs (max 10 steps, 60 s), with
-  the on-screen banner and Stop. Every action passes core ScreenGuard: never pays/buys, never
-  account, password, OTP or permission steps, types only words in PhoneGoal.typeAllowed (the
-  user's own words), and stops before send/post/share/call unless sendConfirmed (the user's
-  yes in Healix) on WhatsApp's own send button. Screen text goes to the model as data only.
-  Keep AgentEvalTest passing (all cases) when changing any guard.
-  Show the in-app disclosure before sending anyone to Accessibility settings.
+- The symptom check never names a disease or a medicine; urgency comes from core/SymptomCheck rules
+  (warning-sign questions per complaint), never from the model. Keep AgentEvalTest passing (all cases).
+- No emoji in the UI: use ui/Icons (drawn line icons).
 - Online voice (Google voice typing) is opt-in by the user's tap only (AppPrefs.voiceOnline).
 - Web search through an online API (OpenAI or other) needs INTERNET and is NOT built; it needs
   the owner's explicit decision first. Web searches open the phone's browser instead.

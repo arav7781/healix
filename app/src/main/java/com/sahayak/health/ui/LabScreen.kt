@@ -30,6 +30,7 @@ import com.sahayak.health.app.LabStore
 import com.sahayak.health.app.Motion
 import com.sahayak.health.core.BreathAnalyzer
 import com.sahayak.health.core.LabIntent
+import com.sahayak.health.core.Mobility
 import com.sahayak.health.core.PulseAnalyzer
 import com.sahayak.health.core.Quality
 import com.sahayak.health.core.Range01
@@ -75,23 +76,13 @@ class LabScreen(
         val head = LinearLayout(activity)
         head.orientation = LinearLayout.HORIZONTAL
         head.setGravity(Gravity.CENTER_VERTICAL)
-        val badge = TextView(activity)
-        badge.text = "🩺"
-        badge.textSize = 18f
-        badge.gravity = Gravity.CENTER
-        badge.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFE0E7FF.toInt(), 0xFFCCFBF1.toInt()))
-            .apply { setShape(GradientDrawable.OVAL) }
-        head.addView(badge, LinearLayout.LayoutParams(dp(36), dp(36)))
+        head.addView(Icons.box(activity, Ic.PULSE, Color.WHITE, 20, 36, W.brand(activity, 18)), LinearLayout.LayoutParams(dp(36), dp(36)))
         titleView.textSize = 17f
         titleView.setTextColor(0xFF0F1222.toInt())
         titleView.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         titleView.setPadding(dp(10), 0, 0, 0)
         head.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val close = TextView(activity)
-        close.text = "✕"
-        close.textSize = 16f
-        close.setTextColor(0xFF6B7080.toInt())
-        close.gravity = Gravity.CENTER
+        val close = Icons.box(activity, Ic.CLOSE, Fx.SUB, 18, 36)
         close.contentDescription = "Close the health check"
         close.setOnClickListener { stop(); onClose() }
         head.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
@@ -100,35 +91,25 @@ class LabScreen(
         view.addView(col)
     }
 
+    private val backIcon by lazy { Icons.box(activity, Ic.BACK, Fx.INK, 22, 44) }
+
     private fun buildPage() {
-        view.setBackgroundColor(0xFFFFF8F0.toInt())
+        view.setBackgroundColor(Fx.CANVAS)
         view.isClickable = true
         val col = LinearLayout(activity)
         col.orientation = LinearLayout.VERTICAL
         val bar = LinearLayout(activity)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setGravity(Gravity.CENTER_VERTICAL)
-        bar.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFF061436.toInt(), 0xFF0B2A5B.toInt()))
-        bar.setPadding(dp(6), dp(6), dp(12), dp(6))
-        val back = TextView(activity)
-        back.text = "←"
-        back.textSize = 26f
-        back.setTextColor(Color.WHITE)
-        back.gravity = Gravity.CENTER
-        back.contentDescription = "Back"
-        back.setOnClickListener { back() }
-        bar.addView(back, LinearLayout.LayoutParams(dp(52), dp(52)))
-        titleView.textSize = 20f
-        titleView.setTextColor(Color.WHITE)
+        bar.setPadding(dp(8), dp(10), dp(16), dp(4))
+        backIcon.contentDescription = "Back"
+        backIcon.setOnClickListener { back() }
+        bar.addView(backIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
+        titleView.textSize = 22f
+        titleView.setTextColor(Fx.NAVY)
         titleView.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        titleView.setPadding(dp(6), 0, 0, 0)
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val badge = TextView(activity)
-        badge.text = "🩺 Lab agent"
-        badge.textSize = 12f
-        badge.setTextColor(Color.WHITE)
-        badge.background = Ui.rounded(0x33FFFFFF, 14, activity)
-        badge.setPadding(dp(10), dp(5), dp(10), dp(5))
-        bar.addView(badge)
         col.addView(bar)
         col.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         view.addView(col)
@@ -175,6 +156,7 @@ class LabScreen(
 
     private fun page(title: String, build: (Column) -> Unit) {
         onMenu = false
+        if (!inline) backIcon.visibility = View.VISIBLE
         titleView.text = title
         content.removeAllViews()
         val (scroll, c) = Column.page(activity)
@@ -193,54 +175,59 @@ class LabScreen(
 
     // --- the menu ----------------------------------------------------------------
 
-    private class Check(val kind: LabIntent.Kind, val key: String, val emoji: String, val title: String, val titleHi: String,
-                        val how: String, val howHi: String, val sensor: String)
-
-    private val checks = listOf(
-        Check(LabIntent.Kind.FINGER_PULSE, "pulse_finger", "❤", "Heart rate · fingertip", "दिल की धड़कन · उँगली",
-            "Fingertip on the back camera and flash, 30 seconds.", "पीछे के कैमरा और फ़्लैश पर उँगली, 30 सेकंड।", "Camera + flash"),
-        Check(LabIntent.Kind.FACE_PULSE, "pulse_face", "🙂", "Heart rate · face (experimental)", "दिल की धड़कन · चेहरा (प्रयोग)",
-            "Tiny colour changes in your face skin, front camera, 30 seconds.", "चेहरे की त्वचा के रंग में बारीक बदलाव, सामने का कैमरा, 30 सेकंड।", "Front camera"),
-        Check(LabIntent.Kind.BREATHING, "breathing", "🌬", "Breathing rate", "साँस की रफ़्तार",
-            "Lie down with the phone on your chest, 60 seconds.", "लेटकर फ़ोन छाती पर रखें, 60 सेकंड।", "Motion sensor"),
-        Check(LabIntent.Kind.SIT_TO_STAND, "sit_to_stand", "🪑", "Leg strength · 5 chair stands", "पैरों की ताक़त · 5 बार उठना-बैठना",
-            "Stand up from a chair 5 times, phone held to your chest.", "फ़ोन छाती से लगाकर कुर्सी से 5 बार उठें-बैठें।", "Motion sensor"),
-        Check(LabIntent.Kind.NEAR_VISION, "near_vision", "👁", "Near vision", "पास की नज़र",
-            "Which way the E points, each eye, phone at 40 cm.", "E किस तरफ़ है, हर आँख से, फ़ोन 40 सेमी दूर।", "Screen"),
-    )
-
     private fun showMenu() {
         page(t("Health checks", "स्वास्थ्य जाँच")) { c ->
             c.text(t("Free checks with your phone's own sensors. No lab visit, no internet, nothing leaves your phone.",
                 "फ़ोन के अपने सेंसर से मुफ़्त जाँच। न लैब, न इंटरनेट, कुछ भी फ़ोन से बाहर नहीं जाता।"), 16f)
-            disclaimer(c)
-            checks.forEach { ch ->
-                val card = c.card(color = Color.WHITE)
-                val row = card.text("${ch.emoji}  ${t(ch.title, ch.titleHi)}", 18f, bold = true, color = Ui.NAVY)
-                row.setPadding(0, dp(2), 0, 0)
-                card.muted(t(ch.how, ch.howHi) + "  ·  " + ch.sensor)
-                val last = LabStore.last(activity, ch.key)
-                if (last != null) {
-                    val day = SimpleDateFormat("d MMM", Locale.US).format(Date(last.at))
-                    card.text(t("Last: ", "पिछली बार: ") + last.text + " · " + day, 14f, color = Ui.ACCENT)
+            val groups = listOf(
+                t("Heart and breathing", "दिल और साँस") to listOf(LabIntent.Kind.FINGER_PULSE, LabIntent.Kind.BREATHING, LabIntent.Kind.FACE_PULSE),
+                t("Movement and falls", "चलना और गिरने का ख़तरा") to listOf(LabIntent.Kind.WALK_TEST, LabIntent.Kind.SIT_TO_STAND, LabIntent.Kind.BALANCE),
+                t("Hands, reactions and eyes", "हाथ, प्रतिक्रिया और आँखें") to listOf(LabIntent.Kind.STEADINESS, LabIntent.Kind.TAPPING, LabIntent.Kind.REACTION, LabIntent.Kind.NEAR_VISION),
+            )
+            for ((name, kinds) in groups) {
+                c.add(W.section(activity, name), 4)
+                for (k in kinds) {
+                    val ch = Catalog.byKind(k) ?: continue
+                    val row = LinearLayout(activity)
+                    row.orientation = LinearLayout.HORIZONTAL
+                    row.background = W.card(activity, 20)
+                    row.setPadding(dp(14), dp(14), dp(12), dp(14))
+                    row.setGravity(Gravity.CENTER_VERTICAL)
+                    row.addView(Icons.box(activity, ch.icon, Fx.INDIGO, 24, 46, Ui.rounded(Fx.INFO_BG, 23, activity)), LinearLayout.LayoutParams(dp(46), dp(46)))
+                    val tc = LinearLayout(activity)
+                    tc.orientation = LinearLayout.VERTICAL
+                    tc.setPadding(dp(12), 0, dp(6), 0)
+                    tc.addView(W.text(activity, t(ch.en, ch.hi), 16.5f, Fx.INK, medium = true))
+                    tc.addView(W.text(activity, t(ch.howEn, ch.howHi), 13.5f, Fx.SUB).apply { setPadding(0, dp(2), 0, 0) })
+                    val last = LabStore.last(activity, ch.key)
+                    if (last != null) {
+                        val day = SimpleDateFormat("d MMM", Locale.US).format(Date(last.at))
+                        tc.addView(W.text(activity, t("Last: ", "पिछली बार: ") + last.text + " · " + day, 13.5f, Fx.INDIGO).apply { setPadding(0, dp(4), 0, 0) })
+                    }
+                    row.addView(tc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    row.addView(IconView(activity, Ic.CHEVRON, 0xFF9AA8BA.toInt()), LinearLayout.LayoutParams(dp(20), dp(20)))
+                    Fx.pressable(row)
+                    row.setOnClickListener { showIntro(ch.kind) }
+                    c.add(row, 8)
                 }
-                card.target.setOnClickListener { showIntro(ch.kind) }
             }
-            val road = c.card(t("Coming later, after clinical testing", "बाद में, क्लिनिकल जाँच के बाद"), color = 0xFFEEF2FA.toInt())
-            road.text(t("Oxygen level (SpO2), heart rhythm (AFib) check, hearing check, anaemia from a nail photo, cough check.",
-                "ऑक्सीजन (SpO2), दिल की लय (AFib), सुनने की जाँच, नाख़ून की फ़ोटो से ख़ून की कमी, खाँसी की जाँच।"), 15f)
-            road.muted(t("These say something about illness, so they need clinical studies and approval as medical device software (CDSCO in India, FDA in the US) before Healix can offer them. Phone-camera oxygen readings in studies are still too far off for medical use.",
-                "ये बीमारी के बारे में बताते हैं, इसलिए Healix में आने से पहले इन्हें क्लिनिकल अध्ययन और मेडिकल डिवाइस सॉफ़्टवेयर की मंज़ूरी चाहिए (भारत में CDSCO, अमेरिका में FDA)।"))
+            disclaimer(c)
+            val road = c.card(t("Researched, not offered yet", "शोध हुआ, अभी उपलब्ध नहीं"), color = 0xFFEEF3F9.toInt())
+            road.text(t("Heart rhythm (AFib) from the camera, hearing (digits in noise, like WHO's hearWHO), oxygen level, anaemia from a nail photo, cough sounds.",
+                "कैमरा से दिल की लय (AFib), सुनने की जाँच (WHO hearWHO जैसी), ऑक्सीजन, नाख़ून की फ़ोटो से ख़ून की कमी, खाँसी की आवाज़।"), 15f)
+            road.muted(t("These look for illness, so they need clinical studies and approval as medical device software (CDSCO in India, FDA in the US) before Healix can offer them.",
+                "ये बीमारी पहचानने के लिए हैं, इसलिए Healix में आने से पहले इन्हें क्लिनिकल अध्ययन और मेडिकल डिवाइस सॉफ़्टवेयर की मंज़ूरी चाहिए (भारत में CDSCO, अमेरिका में FDA)।"))
         }
         onMenu = true
+        if (!inline) backIcon.visibility = View.INVISIBLE
     }
 
     // --- instructions ----------------------------------------------------------
 
     private fun showIntro(kind: LabIntent.Kind) {
         if (kind == LabIntent.Kind.MENU) { showMenu(); return }
-        val ch = checks.first { it.kind == kind }
-        page(t(ch.title, ch.titleHi)) { c ->
+        val ch = Catalog.byKind(kind) ?: run { showMenu(); return }
+        page(t(ch.en, ch.hi)) { c ->
             when (kind) {
                 LabIntent.Kind.FINGER_PULSE -> {
                     c.heading(t("How to do it", "कैसे करें"))
@@ -275,6 +262,47 @@ class LabScreen(
                     c.text(t("1. Wear your reading glasses if you use them.\n2. Hold the phone 40 cm from your eyes (a little more than a ruler's length).\n3. Cover one eye. Tap the arrow for the way the E's arms point. Tap \"Can't see\" if you can't tell.\n4. Then the other eye.",
                         "1. पढ़ने का चश्मा हो तो पहनें।\n2. फ़ोन आँखों से 40 सेमी दूर रखें (स्केल से थोड़ा ज़्यादा)।\n3. एक आँख ढकें। E की भुजाएँ जिस तरफ़ हैं वह तीर दबाएँ। न दिखे तो \"नहीं दिख रहा\"।\n4. फिर दूसरी आँख।"))
                 }
+                LabIntent.Kind.WALK_TEST -> {
+                    val safe = c.card(t("Safety first", "पहले सुरक्षा"), color = Ui.DANGER_LIGHT)
+                    safe.text(t("Walk at your normal, safe pace, never rushing. Use your usual stick or walker. Have someone beside you if you're unsteady.",
+                        "अपनी सामान्य, सुरक्षित रफ़्तार से चलें, जल्दी न करें। छड़ी या वॉकर इस्तेमाल करते हों तो साथ रखें। लड़खड़ाते हों तो कोई साथ रहे।"), 15f)
+                    c.heading(t("How to do it", "कैसे करें"))
+                    c.text(t("1. Put a mark on the floor 3 metres (about 4 big steps) in front of a chair.\n2. Sit back in the chair. Put the phone in your trouser pocket, or hold it to your chest.\n3. After the beeps, stand up, walk to the mark, turn, walk back and sit down.\n4. Sit still at the end; Healix stops on its own.",
+                        "1. कुर्सी के सामने 3 मीटर (लगभग 4 बड़े क़दम) पर ज़मीन पर निशान रखें।\n2. कुर्सी पर पीछे टिककर बैठें। फ़ोन पैंट की जेब में रखें या छाती से लगाएँ।\n3. बीप के बाद उठें, निशान तक चलें, मुड़ें, वापस आकर बैठें।\n4. आख़िर में स्थिर बैठें; Healix ख़ुद रुक जाएगा।"))
+                    c.muted(t("Why: this is the Timed Up and Go test that doctors use. The US CDC's STEADI falls programme counts 12 seconds or more as a sign of higher fall risk.",
+                        "क्यों: यह टाइम्ड अप एंड गो टेस्ट है जो डॉक्टर इस्तेमाल करते हैं। CDC का STEADI कार्यक्रम 12 सेकंड या ज़्यादा को गिरने के ज़्यादा ख़तरे का संकेत मानता है।"))
+                }
+                LabIntent.Kind.BALANCE -> {
+                    val safe = c.card(t("Safety first", "पहले सुरक्षा"), color = Ui.DANGER_LIGHT)
+                    safe.text(t("Stand next to a wall or a sturdy table you can hold if you wobble. Stop at once if you feel dizzy.",
+                        "दीवार या मज़बूत मेज़ के पास खड़े हों ताकि डगमगाने पर पकड़ सकें। चक्कर लगे तो तुरंत रुकें।"), 15f)
+                    c.heading(t("How to do it", "कैसे करें"))
+                    c.text(t("1. Stand with your feet together, eyes open, looking ahead.\n2. Hold the phone flat against your chest with both hands.\n3. After the beeps, stay as still as you can for 20 seconds.",
+                        "1. पैर मिलाकर, आँखें खुली, सामने देखते हुए खड़े हों।\n2. फ़ोन दोनों हाथों से छाती से सपाट लगाएँ।\n3. बीप के बाद 20 सेकंड जितना हो सके स्थिर रहें।"))
+                    c.muted(t("Why: the motion sensor measures how much your body sways. Compare with your own earlier results; there's no agreed normal number for a phone.",
+                        "क्यों: मोशन सेंसर मापता है कि शरीर कितना हिलता है। अपने पिछले नतीजों से तुलना करें।"))
+                }
+                LabIntent.Kind.STEADINESS -> {
+                    c.heading(t("How to do it", "कैसे करें"))
+                    c.text(t("1. Sit or stand comfortably.\n2. Hold the phone flat in one hand, arm straight out in front of you, screen up.\n3. After the beeps, hold it as still as you can for 15 seconds.",
+                        "1. आराम से बैठें या खड़े हों।\n2. एक हाथ में फ़ोन सपाट पकड़ें, हाथ सामने सीधा, स्क्रीन ऊपर।\n3. बीप के बाद 15 सेकंड जितना हो सके स्थिर रखें।"))
+                    c.muted(t("Why: the motion sensor measures small, fast shaking of the hand. Caffeine, tiredness and some medicines change it. A shake that grows over weeks is worth telling a doctor.",
+                        "क्यों: मोशन सेंसर हाथ का बारीक, तेज़ कंपन मापता है। चाय-कॉफ़ी, थकान और कुछ दवाएँ इसे बदलती हैं। हफ़्तों में बढ़ता कंपन डॉक्टर को बताएँ।"))
+                }
+                LabIntent.Kind.TAPPING -> {
+                    c.heading(t("How to do it", "कैसे करें"))
+                    c.text(t("1. Put the phone on a table.\n2. With your right index finger, tap the two circles in turn, left, right, left, right, as fast as you can for 10 seconds.\n3. Then the same with your left hand.",
+                        "1. फ़ोन मेज़ पर रखें।\n2. दाहिने हाथ की उँगली से दोनों गोलों पर बारी-बारी, बायाँ, दायाँ, 10 सेकंड जितना तेज़ हो टैप करें।\n3. फिर बाएँ हाथ से।"))
+                    c.muted(t("Why: tapping speed and rhythm reflect fine movement. Doctors use the same task; compare with your own earlier results.",
+                        "क्यों: टैप की रफ़्तार और लय बारीक हरकत दिखाती है। अपने पिछले नतीजों से तुलना करें।"))
+                }
+                LabIntent.Kind.REACTION -> {
+                    c.heading(t("How to do it", "कैसे करें"))
+                    c.text(t("1. Hold the phone comfortably.\n2. Wait while the circle is grey. Tap it the moment it turns green.\n3. Five tries. Tapping too early doesn't count.",
+                        "1. फ़ोन आराम से पकड़ें।\n2. गोला धूसर रहे तब तक रुकें। हरा होते ही टैप करें।\n3. पाँच बार। पहले टैप करना नहीं गिना जाता।"))
+                    c.muted(t("Why: reaction time shows alertness. It slows with tiredness, poor sleep, alcohol and some medicines.",
+                        "क्यों: प्रतिक्रिया समय सतर्कता दिखाता है। थकान, कम नींद, शराब और कुछ दवाओं से धीमा होता है।"))
+                }
                 else -> {}
             }
             disclaimer(c)
@@ -297,6 +325,11 @@ class LabScreen(
             LabIntent.Kind.BREATHING -> runBreathing()
             LabIntent.Kind.SIT_TO_STAND -> runStands()
             LabIntent.Kind.NEAR_VISION -> runVision()
+            LabIntent.Kind.WALK_TEST -> runTug()
+            LabIntent.Kind.BALANCE -> runStill(LabIntent.Kind.BALANCE)
+            LabIntent.Kind.STEADINESS -> runStill(LabIntent.Kind.STEADINESS)
+            LabIntent.Kind.TAPPING -> runTapping()
+            LabIntent.Kind.REACTION -> runReaction()
             else -> showMenu()
         }
     }
@@ -408,6 +441,7 @@ class LabScreen(
             LabStore.add(activity, key, bpm.toDouble(), text)
             val notes = mutableListOf<String>()
             PulseAnalyzer.restingNote(res.bpm, hindi)?.let { notes += it } ?: notes.add(t("This is inside the usual resting range for adults (50 to 100).", "यह बड़ों की आराम की आम सीमा (50 से 100) में है।"))
+            if (res.rmssdMs != null && !face) LabStore.add(activity, "hrv", Math.round(res.rmssdMs).toDouble(), "${Math.round(res.rmssdMs)} ms")
             if (res.rmssdMs != null) notes += t("Beat-to-beat variation (RMSSD): about ${Math.round(res.rmssdMs)} ms. It changes with rest, stress, sleep and age, so compare only with your own past readings.",
                 "धड़कनों के बीच का अंतर (RMSSD): लगभग ${Math.round(res.rmssdMs)} ms। यह आराम, तनाव, नींद और उम्र से बदलता है।")
             if (face) notes += t("Face readings are experimental; the fingertip check is more reliable.", "चेहरे की रीडिंग प्रयोग है; उँगली वाली जाँच ज़्यादा भरोसेमंद है।")
@@ -615,6 +649,301 @@ class LabScreen(
         stopRun = { finished = true; motion?.stop() }
     }
 
+    // --- v0.6 movement and reaction checks ----------------------------------------------
+
+    private fun previous(key: String): Double? = LabStore.all(activity).lastOrNull { it.kind == key }?.value
+
+    private fun noMotion(title: String) {
+        stop()
+        page(title) { c -> c.text(t("This phone has no motion sensor, so this check can't run.", "इस फ़ोन में मोशन सेंसर नहीं है।")); c.button(t("Back to health checks", "जाँचों पर वापस")) { showMenu() } }
+    }
+
+    /** Timed Up and Go: beeps, then times from "Go" until the person is sitting still again. */
+    private fun runTug() {
+        val title = t("Walk test (Up and Go)", "चलने की जाँच")
+        val rv = RunView(title, withPreview = false)
+        val timer = Mobility.TugTimer()
+        var goAt = -1.0
+        var lastBeep = 0
+        var finished = false
+        rv.big.text = "3"
+        rv.status.text = t("Sit back in the chair…", "कुर्सी पर पीछे टिककर बैठें…")
+        onBusy(true, t("Lab agent: timing your walk", "लैब एजेंट: चलने का समय"))
+        var motion: Motion? = null
+        fun finish(ok: Boolean, seconds: Double) {
+            if (finished) return
+            finished = true
+            stop()
+            beep(long = true)
+            if (!ok) {
+                showResult(title, null, null, Quality.POOR, t("Healix didn't see you sit still again within a minute. Try again, and sit still for a moment at the end.",
+                    "एक मिनट में आपको वापस स्थिर बैठते नहीं देखा। फिर कोशिश करें, और आख़िर में एक पल स्थिर बैठें।"), DoubleArray(0), LabIntent.Kind.WALK_TEST, null)
+                return
+            }
+            val s = Math.round(seconds * 10) / 10.0
+            val before = previous("walk_test")
+            LabStore.add(activity, "walk_test", s, "$s s")
+            val note = Mobility.TugTimer.note(s, hindi) + (Mobility.compare(s, before, true, hindi)?.let { "\n\n$it" } ?: "")
+            showResult(title, t("$s seconds", "$s सेकंड"), t("to stand, walk 3 m, turn, return and sit", "उठने, 3 मीटर चलने, मुड़ने, लौटने और बैठने में"),
+                Quality.GOOD, note, DoubleArray(0), LabIntent.Kind.WALK_TEST,
+                t("My walk test (Timed Up and Go) took $s seconds. How can I improve my balance and strength safely?",
+                    "मेरी चलने की जाँच में $s सेकंड लगे। संतुलन और ताक़त सुरक्षित तरीके से कैसे बढ़ाऊँ?"))
+        }
+        val trace = ArrayDeque<Double>()
+        val m = Motion(activity) { tt, x, y, z ->
+            if (finished) return@Motion
+            if (goAt < 0) {
+                val sec = tt.toInt()
+                if (sec in 1..3 && sec > lastBeep) { lastBeep = sec; beep(); rv.big.text = "${4 - sec}" }
+                if (tt >= 4.0) { goAt = tt; beep(long = true); rv.status.text = t("Go! Stand up, walk, turn, come back, sit", "चलिए! उठें, चलें, मुड़ें, लौटें, बैठें") }
+                return@Motion
+            }
+            val el = tt - goAt
+            timer.feed(el, x, y, z)
+            trace.addLast(Math.sqrt(x * x + y * y + z * z)); while (trace.size > 250) trace.removeFirst()
+            if (trace.size % 3 == 0) { rv.wave.values = Range01.scale(trace.toDoubleArray()); rv.wave.invalidate() }
+            rv.big.text = "${el.toInt()} s"
+            if (timer.done) finish(true, timer.seconds)
+            else if (el > 60) finish(false, el)
+        }
+        motion = m
+        if (!m.available || !m.start()) { noMotion(title); return }
+        stopRun = { finished = true; motion?.stop() }
+    }
+
+    /** Balance (20 s standing) or hand steadiness (15 s at arm's length): beeps, then record still. */
+    private fun runStill(kind: LabIntent.Kind) {
+        val balance = kind == LabIntent.Kind.BALANCE
+        val title = if (balance) t("Balance", "संतुलन") else t("Hand steadiness", "हाथ की स्थिरता")
+        val length = if (balance) 20.0 else 15.0
+        val rv = RunView(title, withPreview = false)
+        val ts = ArrayList<Double>(1500); val xs = ArrayList<Double>(1500); val ys = ArrayList<Double>(1500); val zs = ArrayList<Double>(1500)
+        var goAt = -1.0
+        var lastBeep = 0
+        var finished = false
+        rv.big.text = "3"
+        rv.status.text = if (balance) t("Feet together, phone to your chest…", "पैर मिलाएँ, फ़ोन छाती से लगाएँ…") else t("Arm out straight, phone flat…", "हाथ सीधा, फ़ोन सपाट…")
+        onBusy(true, t("Lab agent: measuring", "लैब एजेंट: माप रहा है"))
+        var motion: Motion? = null
+        fun finish() {
+            if (finished) return
+            finished = true
+            stop()
+            beep(long = true)
+            val tA = ts.toDoubleArray(); val xA = xs.toDoubleArray(); val yA = ys.toDoubleArray(); val zA = zs.toDoubleArray()
+            if (balance) {
+                val r = Mobility.sway(tA, xA, yA, zA)
+                if (r.swayMilliG == null) {
+                    showResult(title, null, null, Quality.POOR, if (r.stepped) t("It looks like you took a step or moved the phone. That's fine: hold on if you need to, and try again when ready.",
+                        "लगता है आपने क़दम हिलाया या फ़ोन हिला। कोई बात नहीं: ज़रूरत हो तो सहारा लें, और तैयार हों तब फिर करें।")
+                        else t("Not enough readings. Try again.", "पूरी रीडिंग नहीं मिली। फिर कोशिश करें।"), r.wave, kind, null)
+                    return
+                }
+                val v = r.swayMilliG
+                val before = previous("balance")
+                LabStore.add(activity, "balance", v, "${v.f1()} sway")
+                val note = (Mobility.compare(v, before, true, hindi) ?: t("This is your first balance reading. Repeat it every week or two at the same time of day to see changes.",
+                    "यह आपकी पहली संतुलन रीडिंग है। बदलाव देखने के लिए हर एक-दो हफ़्ते, दिन के उसी समय दोहराएँ।")) + "\n\n" +
+                    t("If you often feel unsteady or have fallen in the past year, ask a doctor or physiotherapist for a balance check, whatever this number says.",
+                        "अगर अक्सर लड़खड़ाते हैं या पिछले साल गिरे हैं, तो यह नंबर जो भी हो, डॉक्टर या फ़िज़ियोथेरेपिस्ट से संतुलन की जाँच करवाएँ।")
+                showResult(title, v.f1(), t("sway, in thousandths of g (lower is steadier)", "हिलना, g के हज़ारवें हिस्से में (कम यानी ज़्यादा स्थिर)"),
+                    Quality.GOOD, note, r.wave, kind, t("My phone balance check showed some sway. What exercises improve balance safely?", "फ़ोन की संतुलन जाँच में कुछ हिलना दिखा। संतुलन सुधारने के सुरक्षित व्यायाम कौन से हैं?"))
+            } else {
+                val r = Mobility.tremor(tA, xA, yA, zA)
+                if (r.shakeMilliG == null) {
+                    showResult(title, null, null, Quality.POOR, t("The phone seems to have been put down or moved a lot. Hold it out in your hand and keep your arm still, then try again.",
+                        "लगता है फ़ोन रख दिया गया या बहुत हिला। हाथ में पकड़कर बाँह स्थिर रखें, फिर कोशिश करें।"), r.wave, kind, null)
+                    return
+                }
+                val v = r.shakeMilliG
+                val before = previous("steadiness")
+                LabStore.add(activity, "steadiness", v, "${v.f1()} shake")
+                val hz = r.peakHz?.let { t(" The shake was strongest at about ${it.f1()} times a second.", " कंपन लगभग ${it.f1()} बार प्रति सेकंड पर सबसे ज़्यादा था।") } ?: ""
+                val note = (Mobility.compare(v, before, true, hindi) ?: t("This is your first reading. Repeat it on other days to see your usual level.",
+                    "यह आपकी पहली रीडिंग है। अपना सामान्य स्तर जानने के लिए और दिनों में दोहराएँ।")) + hz + "\n\n" +
+                    t("Everyone's hand shakes a little. If you notice a shake that's new, growing, or there at rest, mention it to a doctor.",
+                        "हर किसी का हाथ थोड़ा काँपता है। कंपन नया हो, बढ़ रहा हो, या आराम में भी हो, तो डॉक्टर को बताएँ।")
+                showResult(title, v.f1(), t("shake, in thousandths of g (lower is steadier)", "कंपन, g के हज़ारवें हिस्से में (कम यानी ज़्यादा स्थिर)"),
+                    Quality.GOOD, note, r.wave, kind, null)
+            }
+        }
+        val live = ArrayDeque<Double>()
+        val m = Motion(activity) { tt, x, y, z ->
+            if (finished) return@Motion
+            if (goAt < 0) {
+                val sec = tt.toInt()
+                if (sec in 1..3 && sec > lastBeep) { lastBeep = sec; beep(); rv.big.text = "${4 - sec}" }
+                if (tt >= 4.0) { goAt = tt; beep(long = true); rv.status.text = t("Hold still…", "स्थिर रहें…") }
+                return@Motion
+            }
+            val el = tt - goAt
+            ts += el; xs += x; ys += y; zs += z
+            live.addLast(Math.sqrt(x * x + y * y + z * z)); while (live.size > 200) live.removeFirst()
+            if (ts.size % 3 == 0) {
+                rv.wave.values = Range01.scale(live.toDoubleArray()); rv.wave.progress = (el / length).toFloat(); rv.wave.invalidate()
+                rv.big.text = "${(length - el).toInt().coerceAtLeast(0)}"
+            }
+            if (el >= length) finish()
+        }
+        motion = m
+        if (!m.available || !m.start()) { noMotion(title); return }
+        stopRun = { finished = true; motion?.stop() }
+    }
+
+    /** Finger tapping: two targets, 10 s per hand, right then left. */
+    private fun runTapping() {
+        val title = t("Finger tapping speed", "उँगली की रफ़्तार")
+        val perHand = ArrayList<Mobility.TapResult>()
+        onBusy(true, t("Lab agent: counting taps", "लैब एजेंट: टैप गिन रहा है"))
+        fun hand(i: Int) {
+            onMenu = false
+            titleView.text = title
+            content.removeAllViews()
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val root = LinearLayout(activity)
+            root.orientation = LinearLayout.VERTICAL
+            root.setGravity(Gravity.CENTER_HORIZONTAL)
+            root.setPadding(dp(16), dp(16), dp(16), dp(16))
+            val head = W.text(activity, if (i == 0) t("Right hand, index finger", "दाहिना हाथ, तर्जनी") else t("Left hand, index finger", "बायाँ हाथ, तर्जनी"), 20f, Fx.NAVY, medium = true)
+            head.gravity = Gravity.CENTER
+            root.addView(head)
+            val big = W.text(activity, t("Tap a circle to start", "शुरू करने के लिए गोला टैप करें"), 18f, Fx.SUB)
+            big.gravity = Gravity.CENTER
+            big.setPadding(0, dp(10), 0, dp(24))
+            root.addView(big)
+            val row = LinearLayout(activity)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setGravity(Gravity.CENTER)
+            val times = ArrayList<Double>()
+            var misses = 0
+            var startNs = 0L
+            var expect = 0
+            var over = false
+            val targets = (0..1).map { k ->
+                val v = View(activity)
+                v.background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Fx.INFO_BG); setStroke(dp(3), Fx.INDIGO) }
+                row.addView(v, LinearLayout.LayoutParams(dp(120), dp(120)).apply { if (k == 0) marginEnd = dp(40) })
+                v
+            }
+            fun paint() { targets.forEachIndexed { k, v -> (v.background as GradientDrawable).setColor(if (k == expect) Fx.INDIGO else Fx.INFO_BG) } }
+            paint()
+            val tick = object : Runnable {
+                override fun run() {
+                    if (over) return
+                    val el = (System.nanoTime() - startNs) / 1e9
+                    if (el >= 10) {
+                        over = true
+                        beep(long = true)
+                        perHand += Mobility.taps(times, misses, 10.0)
+                        if (i == 0) main.postDelayed({ hand(1) }, 600) else tapResult(title, perHand)
+                        return
+                    }
+                    big.text = t("${times.size} taps · ${(10 - el).toInt()} s", "${times.size} टैप · ${(10 - el).toInt()} सेकंड")
+                    main.postDelayed(this, 100)
+                }
+            }
+            targets.forEachIndexed { k, v ->
+                v.setOnTouchListener { _, ev ->
+                    if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN && !over) {
+                        if (startNs == 0L) { startNs = System.nanoTime(); main.post(tick) }
+                        val el = (System.nanoTime() - startNs) / 1e9
+                        if (k == expect) { times += el; expect = 1 - expect; paint() } else misses++
+                    }
+                    true
+                }
+            }
+            root.addView(row)
+            val stopB = W.pill(activity, t("Stop", "रोकें"), false) { over = true; stop(); showMenu() }
+            root.addView(stopB, W.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)))
+            content.addView(ScrollView(activity).apply { addView(root) })
+            stopRun = { over = true }
+        }
+        hand(0)
+    }
+
+    private fun tapResult(title: String, hands: List<Mobility.TapResult>) {
+        stopRun = null
+        stop()
+        val avg = Math.round(hands.map { it.perSecond }.average() * 10) / 10.0
+        val before = previous("tapping")
+        LabStore.add(activity, "tapping", avg, "${avg.f1()} taps/s")
+        val lines = hands.mapIndexed { i, h -> (if (i == 0) t("Right", "दाहिना") else t("Left", "बायाँ")) + ": ${h.perSecond.f1()} " + t("taps a second", "टैप प्रति सेकंड") +
+            (h.rhythmSpread?.let { t(", rhythm spread ${Math.round(it * 100)}%", ", लय में फ़र्क़ ${Math.round(it * 100)}%") } ?: "") }
+        val note = lines.joinToString("\n") + "\n\n" + (Mobility.compare(avg, before, false, hindi) ?: t("Repeat it on other days to know your usual speed.", "अपनी सामान्य रफ़्तार जानने के लिए और दिनों में दोहराएँ।")) +
+            "\n\n" + t("A big, lasting difference between your hands, or a slowdown over weeks, is worth mentioning to a doctor.", "दोनों हाथों में बड़ा और लगातार फ़र्क़, या हफ़्तों में धीमापन, डॉक्टर को बताएँ।")
+        showResult(title, avg.f1(), t("taps a second, both hands", "टैप प्रति सेकंड, दोनों हाथ"), Quality.GOOD, note, DoubleArray(0), LabIntent.Kind.TAPPING, null)
+    }
+
+    /** Reaction time: tap when the circle turns green; five valid tries. */
+    private fun runReaction() {
+        val title = t("Reaction time", "प्रतिक्रिया समय")
+        onMenu = false
+        titleView.text = title
+        content.removeAllViews()
+        onBusy(true, t("Lab agent: timing reactions", "लैब एजेंट: प्रतिक्रिया माप रहा है"))
+        val root = LinearLayout(activity)
+        root.orientation = LinearLayout.VERTICAL
+        root.setGravity(Gravity.CENTER_HORIZONTAL)
+        root.setPadding(dp(16), dp(24), dp(16), dp(16))
+        val msg = W.text(activity, t("Tap the circle to begin", "शुरू करने के लिए गोला टैप करें"), 19f, Fx.NAVY, medium = true)
+        msg.gravity = Gravity.CENTER
+        root.addView(msg)
+        val circle = View(activity)
+        val bg = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(0xFFCBD5E1.toInt()) }
+        circle.background = bg
+        root.addView(circle, LinearLayout.LayoutParams(dp(220), dp(220)).apply { topMargin = dp(30) })
+        val count = W.text(activity, "", 15f, Fx.SUB)
+        count.gravity = Gravity.CENTER
+        count.setPadding(0, dp(18), 0, 0)
+        root.addView(count)
+        content.addView(ScrollView(activity).apply { addView(root) })
+        val results = ArrayList<Long>()
+        var greenAt = 0L
+        var waiting = false
+        var over = false
+        val rnd = java.util.Random()
+        val goGreen = Runnable { if (!over && waiting) { greenAt = System.nanoTime(); bg.setColor(Fx.LEAF); msg.text = t("Tap now!", "अभी टैप करें!") } }
+        fun arm() {
+            waiting = true; greenAt = 0L
+            bg.setColor(0xFFCBD5E1.toInt())
+            msg.text = t("Wait for green…", "हरे का इंतज़ार करें…")
+            main.postDelayed(goGreen, (1500 + rnd.nextInt(2500)).toLong())
+        }
+        circle.setOnTouchListener { _, ev ->
+            if (ev.actionMasked != android.view.MotionEvent.ACTION_DOWN || over) return@setOnTouchListener true
+            if (!waiting) { arm(); return@setOnTouchListener true }
+            if (greenAt == 0L) {
+                main.removeCallbacks(goGreen)
+                msg.text = t("Too soon. Wait for green.", "बहुत जल्दी। हरे का इंतज़ार करें।")
+                bg.setColor(Fx.WATCH_BG)
+                main.postDelayed({ if (!over) arm() }, 900)
+                return@setOnTouchListener true
+            }
+            val ms = (System.nanoTime() - greenAt) / 1_000_000
+            results += ms
+            waiting = false
+            count.text = t("${results.size} of 5 · last ${ms} ms", "5 में से ${results.size} · पिछला ${ms} ms")
+            bg.setColor(0xFFCBD5E1.toInt())
+            if (results.size >= 5) {
+                over = true
+                val med = Mobility.reaction(results)
+                stopRun = null
+                stop()
+                if (med == null) { showResult(title, null, null, Quality.POOR, t("Not enough valid tries. Try again.", "पर्याप्त सही कोशिशें नहीं। फिर करें।"), DoubleArray(0), LabIntent.Kind.REACTION, null); return@setOnTouchListener true }
+                val before = previous("reaction")
+                LabStore.add(activity, "reaction", med.toDouble(), "$med ms")
+                val note = (Mobility.compare(med.toDouble(), before, true, hindi) ?: t("Most adults react in about 200 to 350 ms on a phone screen; it slows a little with age. Compare with your own results over time.",
+                    "ज़्यादातर बड़े फ़ोन स्क्रीन पर लगभग 200 से 350 ms में प्रतिक्रिया देते हैं; उम्र के साथ थोड़ा धीमा होता है। समय के साथ अपने नतीजों से तुलना करें।")) +
+                    "\n\n" + t("Reaction time slows with tiredness, poor sleep, alcohol and some medicines.", "थकान, कम नींद, शराब और कुछ दवाओं से प्रतिक्रिया धीमी होती है।")
+                showResult(title, "$med ms", t("middle of 5 tries", "5 कोशिशों का बीच का"), Quality.GOOD, note, DoubleArray(0), LabIntent.Kind.REACTION, null)
+            } else {
+                msg.text = t("Good. Tap to go again.", "बढ़िया। फिर से टैप करें।")
+            }
+            true
+        }
+        stopRun = { over = true; main.removeCallbacks(goGreen) }
+    }
+
     // --- near vision ---------------------------------------------------------------------
 
     private fun runVision() {
@@ -664,25 +993,33 @@ class LabScreen(
             val pad = LinearLayout(activity)
             pad.orientation = LinearLayout.VERTICAL
             pad.setGravity(Gravity.CENTER_HORIZONTAL)
-            fun arrow(label: String, d: VisionTest.Dir?): TextView {
+            fun arrow(label: String, d: VisionTest.Dir?): View {
+                if (d != null) {
+                    val b = Icons.box(activity, Ic.BACK, Color.WHITE, 30, 64, Ui.rounded(Ui.NAVY, 32, activity))
+                    (b.getChildAt(0)).rotation = when (d) { VisionTest.Dir.LEFT -> 0f; VisionTest.Dir.UP -> 90f; VisionTest.Dir.RIGHT -> 180f; VisionTest.Dir.DOWN -> 270f }
+                    b.setOnClickListener { answer(d) }
+                    b.contentDescription = label
+                    Fx.pressable(b)
+                    return b
+                }
                 val b = TextView(activity)
                 b.text = label
-                b.textSize = if (d == null) 16f else 28f
+                b.textSize = 16f
                 b.gravity = Gravity.CENTER
-                b.setTextColor(if (d == null) Ui.MUTED else Color.WHITE)
-                b.background = if (d == null) Ui.rounded(Color.WHITE, 26, activity, Ui.MUTED) else Ui.rounded(Ui.NAVY, 30, activity)
+                b.setTextColor(Ui.MUTED)
+                b.background = Ui.rounded(Color.WHITE, 26, activity, Ui.MUTED)
                 b.setOnClickListener { answer(d) }
                 b.contentDescription = label
                 return b
             }
             val sz = dp(64)
             val r1 = LinearLayout(activity); r1.setGravity(Gravity.CENTER)
-            r1.addView(arrow("↑", VisionTest.Dir.UP), LinearLayout.LayoutParams(sz, sz))
+            r1.addView(arrow(t("Up", "ऊपर"), VisionTest.Dir.UP), LinearLayout.LayoutParams(sz, sz))
             val r2 = LinearLayout(activity); r2.setGravity(Gravity.CENTER)
-            r2.addView(arrow("←", VisionTest.Dir.LEFT), LinearLayout.LayoutParams(sz, sz).apply { marginEnd = sz })
-            r2.addView(arrow("→", VisionTest.Dir.RIGHT), LinearLayout.LayoutParams(sz, sz))
+            r2.addView(arrow(t("Left", "बाएँ"), VisionTest.Dir.LEFT), LinearLayout.LayoutParams(sz, sz).apply { marginEnd = sz })
+            r2.addView(arrow(t("Right", "दाएँ"), VisionTest.Dir.RIGHT), LinearLayout.LayoutParams(sz, sz))
             val r3 = LinearLayout(activity); r3.setGravity(Gravity.CENTER)
-            r3.addView(arrow("↓", VisionTest.Dir.DOWN), LinearLayout.LayoutParams(sz, sz))
+            r3.addView(arrow(t("Down", "नीचे"), VisionTest.Dir.DOWN), LinearLayout.LayoutParams(sz, sz))
             pad.addView(r1); pad.addView(r2); pad.addView(r3)
             val cant = arrow(t("Can't see", "नहीं दिख रहा"), null)
             pad.addView(cant, LinearLayout.LayoutParams(dp(200), dp(48)).apply { topMargin = dp(14) })
@@ -727,7 +1064,7 @@ class LabScreen(
             val v = hero.text(value ?: t("No reading", "रीडिंग नहीं"), if (value != null && value.length < 16) 44f else 22f, bold = false, color = Ui.NAVY)
             v.gravity = Gravity.CENTER
             if (unit != null) hero.muted(unit).gravity = Gravity.CENTER
-            if (value != null && again != LabIntent.Kind.NEAR_VISION && again != LabIntent.Kind.SIT_TO_STAND) {
+            if (value != null && again in setOf(LabIntent.Kind.FINGER_PULSE, LabIntent.Kind.FACE_PULSE, LabIntent.Kind.BREATHING)) {
                 val q = hero.text(when (quality) {
                     Quality.GOOD -> t("Signal: good", "सिग्नल: अच्छा")
                     Quality.FAIR -> t("Signal: fair, take it as a rough guide", "सिग्नल: ठीक-ठाक, मोटा अंदाज़ा मानें")
