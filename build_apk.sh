@@ -12,8 +12,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 B="$HERE/build"
 JARS="${SAHAYAK_JARS:-$HOME/.cache/sahayak-build-jars}"
 ANDROID_JAR="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-VERSION_CODE=5
-VERSION_NAME=0.5.0
+VERSION_CODE=6
+VERSION_NAME=0.5.1
 MODEL="${SAHAYAK_MODEL:-}"
 PKG=com.sahayak.health
 

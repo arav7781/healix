@@ -11,8 +11,8 @@ android {
         applicationId = "com.sahayak.health"
         minSdk = 28
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.5.1"
         // Only 64-bit ARM phones. The engine programs in src/main/jniLibs are prebuilt
         // (engine/build_engine.sh), so no Android NDK is needed.
         ndk { abiFilters += "arm64-v8a" }

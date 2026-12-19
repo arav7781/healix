@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/healix-banner.jpg" alt="Healix: offline health helper for Android. Your health. Our care." width="100%"></p>
+<p align="center"><img src="docs/healix-banner.png" alt="Healix: offline health companion for Android. Your Health. Our Care." width="100%"></p>
 
 # Healix v0.5: offline AI health and fitness companion for Android
 
@@ -118,8 +118,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.5.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.5.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.5.1.apk` to your phone and open it, or use
+`adb install -r Healix-v0.5.1.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -192,7 +192,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.5.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.5.1.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

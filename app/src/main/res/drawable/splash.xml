@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown for the moment before the app draws: the Healix logo on its cream background. -->
+<!-- Shown for the moment before the app draws: the Healix logo on a soft light background. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#FFF8F0" android:endColor="#FDEFE0" />
+            <gradient android:angle="270" android:startColor="#FFFFFF" android:endColor="#F2F6FB" />
         </shape>
     </item>
     <item>
