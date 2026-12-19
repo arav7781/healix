@@ -300,6 +300,8 @@ class SymptomFlow(
             it.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
             state = if (square) !state else true
             if (square) paintChoice(row, state, true)
+            row.scaleX = 0.97f; row.scaleY = 0.97f
+            row.animate().scaleX(1f).scaleY(1f).setInterpolator(Fx.spring(2f)).setDuration(260).start()
             onTap(state)
         }
         return row
@@ -453,7 +455,10 @@ class SymptomFlow(
         card.background = Ui.rounded(lk.bg, if (compact) 16 else 24, activity, lk.line)
         card.setPadding(dp(if (compact) 14 else 20), dp(if (compact) 14 else 20), dp(if (compact) 14 else 20), dp(if (compact) 14 else 20))
         val top = K.row(activity)
-        top.addView(K.Shape(activity, r.level, big = true), LinearLayout.LayoutParams(dp(if (compact) 40 else 56), dp(if (compact) 38 else 52)))
+        val shape = K.Shape(activity, r.level, big = true)
+        top.addView(shape, LinearLayout.LayoutParams(dp(if (compact) 40 else 56), dp(if (compact) 38 else 52)))
+        shape.scaleX = 0.3f; shape.scaleY = 0.3f; shape.alpha = 0f
+        shape.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(160).setInterpolator(Fx.spring(2.2f)).setDuration(520).start()
         val words = K.column(activity)
         words.setPadding(dp(14), 0, 0, 0)
         words.addView(K.eyebrow(activity, lk.label, lk.fg))
@@ -535,6 +540,24 @@ class SymptomFlow(
         return c
     }
 
+    /** "Medicine for fever" etc., opened in Ask, for levels where home care fits. */
+    private fun medicineQuestion(r: SymptomCheck.Result): String? {
+        if (r.level != Level.SELF_CARE && r.level != Level.DOCTOR_SOON) return null
+        val what = when (area) {
+            Area.FEVER -> t("fever", "बुखार")
+            Area.HEADACHE -> t("headache", "सिर दर्द")
+            Area.COUGH_COLD -> t("cough and cold", "खाँसी-ज़ुकाम")
+            Area.BODY_PAIN -> t("body pain", "बदन दर्द")
+            else -> return null
+        }
+        val who = when {
+            age == AgeGroup.UNDER_5 || age == AgeGroup.CHILD -> t(" for my child", " बच्चे के लिए")
+            else -> ""
+        }
+        val preg = if (Condition.PREGNANT in conditions) t(" I am pregnant.", " मैं गर्भवती हूँ।") else ""
+        return t("Which medicine for $what$who?$preg", "$what$who कौन सी दवा?$preg")
+    }
+
     private fun resultPage(r: SymptomCheck.Result) {
         view.removeAllViews()
         view.setBackgroundColor(Fx.CANVAS)
@@ -570,12 +593,16 @@ class SymptomFlow(
             events.openRecord()
         }
         col.addView(saveBtn, K.lp(h = dp(56), top = dp(16)))
+        medicineQuestion(r)?.let { q ->
+            col.addView(K.secondary(activity, t("Medicines that may help", "कौन सी दवा मदद कर सकती है"), Ic.PILL) { save(r); events.ask(q) }, K.lp(h = dp(52), top = dp(10)))
+        }
         col.addView(K.link(activity, t("Ask Healix about this", "इसके बारे में हीलिक्स से पूछें")) {
             save(r)
             events.ask(t("About my ${SymptomCheck.areaName(area ?: Area.OTHER, false).lowercase()}: what else can I do at home?",
                 "मेरी ${SymptomCheck.areaName(area ?: Area.OTHER, true)} के बारे में: घर पर और क्या कर सकते हैं?"))
         }.apply { gravity = Gravity.CENTER }, K.lp(top = dp(6)))
         col.addView(K.text(activity, t("This is guidance, not a diagnosis.", "यह सलाह है, बीमारी की पहचान नहीं।"), 12f, Fx.SUB).apply { gravity = Gravity.CENTER }, K.lp(top = dp(6)))
+        for (i in 2 until col.childCount) Fx.enter(col.getChildAt(i), 90L * i)
         scroll.addView(col)
         view.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -677,6 +704,7 @@ class SymptomFlow(
         panel.addView(watch, K.lp(top = dp(16)))
         panel.addView(noteCard(r, true), K.lp(top = dp(14)))
         panel.addView(K.text(activity, t("Healix doesn't diagnose. Saved to your record on this phone.", "हीलिक्स बीमारी नहीं बताती। आपके रिकॉर्ड में इसी फ़ोन पर सेव।"), 12.5f, Fx.SUB), K.lp(top = dp(12)))
+        medicineQuestion(r)?.let { q -> panel.addView(K.link(activity, t("Medicines that may help", "कौन सी दवा मदद कर सकती है")) { events.ask(q) }) }
         panel.addView(K.link(activity, t("Ask a question about this", "इसके बारे में सवाल पूछें")) {
             events.ask(t("About my ${SymptomCheck.areaName(area ?: Area.OTHER, false).lowercase()}: what else can I do at home?",
                 "मेरी ${SymptomCheck.areaName(area ?: Area.OTHER, true)} के बारे में: घर पर और क्या कर सकते हैं?"))

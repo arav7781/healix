@@ -266,6 +266,17 @@ object ReplyGuard {
         return true
     }
 
+    private val number = Regex("\\d+(?:[.,]\\d+)?")
+
+    /**
+     * Accuracy check for answers written from the guide: every number in the sentence must
+     * appear in the checked notes or the question. A number the model made up is dropped.
+     */
+    fun grounded(sentence: String, sources: String): Boolean {
+        val have = number.findAll(sources).map { it.value.replace(',', '.') }.toSet()
+        return number.findAll(sentence).all { it.value.replace(',', '.') in have }
+    }
+
     /** While a sentence is still being written: hide it if it is already going somewhere unsafe. */
     fun partialSafe(partial: String, userText: String): Boolean = safe(partial, userText)
 }

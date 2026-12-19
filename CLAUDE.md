@@ -35,6 +35,13 @@ The package id stays com.sahayak.health so updates install over v0.1; only visib
   (no doses, frequencies, medicine changes, new drug names, diagnoses) before it is shown or spoken.
 - The symptom check never names a disease or a medicine; urgency comes from core/SymptomCheck rules
   (warning-sign questions per complaint), never from the model. Keep AgentEvalTest passing (all cases).
+- Medicine help (v0.8, Arav asked for it) comes only from core/MedicineGuide: standard adult (12+) label directions for
+  common over-the-counter medicines, with who should ask a doctor first and when to get help. The screen shows it;
+  the model never writes doses (ReplyGuard still drops them). No amounts for children under 12 (pack chart and
+  pharmacist), no doses for prescription medicines, and never start, stop or change a prescription. Keep MedicineEvalTest passing.
+- Guide answers keep only numbers found in the checked notes or the question (ReplyGuard.grounded).
+- A check asked for in chat is offered first ("Start check" / "Not now"); a test a phone can't do (BP, sugar, SpO2...)
+  gets a plain "Healix can't measure that" with what can (LabIntent.unsupported).
 - No emoji in the UI: use ui/Icons (drawn line icons).
 - Kotlin init order: a property (also `by lazy`) used from an `init {}` block must be declared ABOVE that block,
   or it is still null when init runs. v0.6 crashed on start because of this (LabScreen.backIcon).

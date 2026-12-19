@@ -38,6 +38,7 @@ import com.sahayak.health.core.GateDecision
 import com.sahayak.health.core.HealthGuide
 import com.sahayak.health.core.LabIntent
 import com.sahayak.health.core.Lang
+import com.sahayak.health.core.MedicineGuide
 import com.sahayak.health.core.Orchestrator
 import com.sahayak.health.core.PromptBuilder
 import com.sahayak.health.core.RedFlags
@@ -811,9 +812,19 @@ class ChatScreen(
         steps.start(Orchestrator.Agent.TRIAGE, "Checking for warning signs")
         RedFlags.check(text)?.let { steps.done(Orchestrator.Agent.TRIAGE, "Warning sign"); steps.finish(); showEmergency(it, hindi, fromModel = false); return }
         steps.done(Orchestrator.Agent.TRIAGE, "No warning signs")
+        MedicineGuide.answer(text)?.let { a ->
+            steps.tool("Medicine guide · " + a.entries.joinToString(", ") { it.name.en }); steps.finish()
+            showMedicine(a, hindi)
+            return
+        }
         LabIntent.match(text)?.let { kind ->
             steps.tool("Lab agent · ${labName(kind)}"); steps.finish()
-            labReply(kind, hindi)
+            if (kind == LabIntent.Kind.MENU) labReply(kind, hindi) else labOffer(kind, hindi)
+            return
+        }
+        LabIntent.unsupported(text)?.let { u ->
+            steps.tool("Lab agent · not a phone check"); steps.finish()
+            unsupportedReply(u, hindi)
             return
         }
         if (wantsCamera(text)) {
@@ -965,7 +976,7 @@ class ChatScreen(
                 if (!Background.visible) outcomeNeedsYou = true
             }
             is Prepared.LabTest -> {
-                labReply(p.kind, hindi)
+                if (p.kind == LabIntent.Kind.MENU) labReply(p.kind, hindi) else labOffer(p.kind, hindi)
                 outcome = Lang.t(hindi, "Health check ready in the chat.", "स्वास्थ्य जाँच चैट में तैयार है।")
                 if (!Background.visible) outcomeNeedsYou = true
             }
@@ -993,6 +1004,132 @@ class ChatScreen(
             "जाँच यहीं है। ये फ़ोन के सेंसर से सेहत के अंदाज़े हैं, मेडिकल टेस्ट नहीं।")
         botBubble(msg); say(msg, hindi)
         showLabCard(kind, hindi)
+    }
+
+    /** "Take the balance check now?" with Start check and Not now, as in the design. */
+    private fun labOffer(kind: LabIntent.Kind, hindi: Boolean) {
+        val ch = Catalog.byKind(kind)
+        if (ch == null) { labReply(kind, hindi); return }
+        fun tt(en: String, hi: String) = Lang.t(hindi, en, hi)
+        val name = tt(ch.en, ch.hi)
+        val q = tt("Do you want to take the $name check now? It takes about a minute, right here.", "क्या आप अभी $name की जाँच करना चाहेंगे? यहीं, लगभग एक मिनट लगेगा।")
+        botBubble(q); say(q, hindi)
+        val card = K.column(activity)
+        card.background = K.card(activity, 20)
+        card.setPadding(dp(14), dp(14), dp(14), dp(14))
+        val top = K.row(activity)
+        val (fg, bg) = K.tint(ch.key)
+        top.addView(K.tile(activity, if (ch.key == "pulse_finger") Ic.HEART_PULSE else ch.icon, fg, bg, 44, 22, 14))
+        val w = K.column(activity)
+        w.addView(K.text(activity, name, 15f, INK, bold = true))
+        w.addView(K.text(activity, tt(ch.sensorEn, ch.sensorHi) + " · " + tt(ch.howEn, ch.howHi), 13f, SUB).apply { maxLines = 2 }, K.lp(top = dp(2)))
+        top.addView(w, K.weight(start = dp(12)))
+        card.addView(top)
+        val buttons = K.row(activity)
+        val start = K.primary(activity, tt("Start check", "जाँच शुरू करें"), height = 44) {
+            card.animate().alpha(0f).setDuration(160).withEndAction { list.removeView(card) }.start()
+            startConversation()
+            labReply(kind, hindi)
+        }
+        start.background = Ui.rounded(Fx.NAVY, 12, activity)
+        buttons.addView(start, K.weight(2f, dp(44)))
+        val later = K.secondary(activity, tt("Not now", "अभी नहीं"), height = 44) {
+            card.removeAllViews()
+            card.addView(K.text(activity, tt("Okay. Ask any time, or open Checks.", "ठीक है। कभी भी पूछें, या जाँच टैब खोलें।"), 14f, SUB))
+        }
+        later.background = Ui.rounded(Color.WHITE, 12, activity, Fx.FIELD)
+        buttons.addView(later, K.weight(1f, dp(44), dp(10)))
+        card.addView(buttons, K.lp(top = dp(12)))
+        addAnimated(card, mine = false, full = true)
+    }
+
+    /** A test a phone can't do: say so, say what can, and offer the checks Healix has. */
+    private fun unsupportedReply(u: LabIntent.Unsupported, hindi: Boolean) {
+        val msg = Lang.t(hindi, "Healix can't measure your ${u.en} with a phone. ${u.useEn}",
+            "हीलिक्स फ़ोन से आपका ${u.hi} नहीं नाप सकती। ${u.useHi}")
+        botBubble(msg); say(msg, hindi)
+        val card = K.column(activity)
+        card.background = K.card(activity, 20)
+        card.setPadding(dp(14), dp(14), dp(14), dp(14))
+        card.addView(K.text(activity, Lang.t(hindi, "What Healix can check with your phone", "हीलिक्स फ़ोन से क्या जाँच सकती है"), 14f, INK, bold = true))
+        val flow = FlowRow(activity, dp(8))
+        for (key in listOf("pulse_finger", "breathing", "walk_test", "balance", "steadiness", "tapping", "reaction", "near_vision")) {
+            val ch = Catalog.byKey(key) ?: continue
+            val c = K.chip(activity, Lang.t(hindi, ch.en, ch.hi), Fx.INK, Fx.CANVAS)
+            Fx.pressable(c)
+            c.setOnClickListener { labOffer(ch.kind, hindi) }
+            flow.addView(c)
+        }
+        card.addView(flow, K.lp(top = dp(10)))
+        addAnimated(card, mine = false, full = true)
+    }
+
+    /** Checked medicine help: the screen shows the label directions; the model never writes doses. */
+    private fun showMedicine(a: MedicineGuide.Answer, hindi: Boolean) {
+        val intro = a.intro.text(hindi) + a.tips.joinToString("") { " " + it.text(hindi) }
+        botBubble(intro)
+        say(MedicineGuide.spoken(a, hindi), hindi)
+        a.entries.forEachIndexed { i, e -> main.postDelayed({ addAnimated(medicineCard(e, a, hindi), mine = false, full = true) }, 120L * (i + 1)) }
+        remember(lastText, a.intro.en)
+    }
+
+    private fun medicineCard(e: MedicineGuide.Entry, a: MedicineGuide.Answer, hindi: Boolean): View {
+        fun tt(x: MedicineGuide.T) = x.text(hindi)
+        fun l(en: String, hi: String) = Lang.t(hindi, en, hi)
+        val card = K.column(activity)
+        card.background = K.card(activity, 20)
+        card.setPadding(dp(16), dp(16), dp(16), dp(16))
+        val head = K.row(activity)
+        head.addView(K.tile(activity, Ic.PILL, Fx.INDIGO, Fx.INFO_BG, 40, 22, 12))
+        val hw = K.column(activity)
+        hw.addView(K.heading(activity, tt(e.name), 17f))
+        hw.addView(K.text(activity, if (e.prescription) l("Prescription only", "सिर्फ़ डॉक्टर के पर्चे पर") else l("Common medicine · read the label", "आम दवा · लेबल पढ़ें"), 12.5f,
+            if (e.prescription) Fx.URGENT else SUB, bold = true), K.lp(top = dp(2)))
+        head.addView(hw, K.weight(start = dp(12)))
+        card.addView(head)
+        fun label(s: String) = card.addView(K.text(activity, s, 12.5f, SUB, bold = true).apply { letterSpacing = 0.02f }, K.lp(top = dp(14)))
+        label(l("Used for", "किसलिए"))
+        card.addView(K.text(activity, tt(e.usedFor), 15f, INK), K.lp(top = dp(3)))
+        if (a.child) {
+            val box = K.text(activity, tt(e.child), 15f, 0xFF0E3F86.toInt(), bold = true)
+            box.background = Ui.rounded(Fx.INFO_BG, 12, activity)
+            box.setPadding(dp(14), dp(12), dp(14), dp(12))
+            label(l("For a child", "बच्चे के लिए"))
+            card.addView(box, K.lp(top = dp(6)))
+        } else if (e.adult != null) {
+            label(l("Adults and children 12+", "बड़े और 12+ साल के बच्चे"))
+            val dose = K.text(activity, tt(e.adult), 15f, INK, bold = true)
+            dose.background = Ui.rounded(Fx.CANVAS, 12, activity)
+            dose.setPadding(dp(14), dp(12), dp(14), dp(12))
+            card.addView(dose, K.lp(top = dp(6)))
+            e.maxDay?.let { card.addView(K.text(activity, tt(it), 14f, Fx.WATCH, bold = true), K.lp(top = dp(8))) }
+        }
+        if (a.pregnant) {
+            val p = K.text(activity, l("Pregnant or breastfeeding: ask a doctor or pharmacist before taking any medicine.", "गर्भवती हैं या दूध पिलाती हैं: कोई भी दवा लेने से पहले डॉक्टर या फ़ार्मासिस्ट से पूछें।"), 14f, 0xFF3D2600.toInt(), bold = true)
+            p.background = Ui.rounded(Fx.WATCH_BG, 12, activity, Fx.AMBER_LINE)
+            p.setPadding(dp(14), dp(12), dp(14), dp(12))
+            card.addView(p, K.lp(top = dp(10)))
+        }
+        if (e.askFirst.isNotEmpty()) {
+            label(if (e.prescription) l("Important", "ज़रूरी") else l("Ask a doctor first if", "पहले डॉक्टर से पूछें अगर"))
+            for (x in e.askFirst) {
+                val r = K.row(activity, Gravity.TOP)
+                r.addView(IconView(activity, Ic.INFO, Fx.INDIGO), LinearLayout.LayoutParams(dp(16), dp(16)).apply { topMargin = dp(2) })
+                r.addView(K.text(activity, tt(x), 14f, INK), K.weight(start = dp(10)))
+                card.addView(r, K.lp(top = dp(6)))
+            }
+        }
+        label(l("Good to know", "ध्यान रखें"))
+        for (x in e.warnings) {
+            val r = K.row(activity, Gravity.TOP)
+            r.addView(IconView(activity, Ic.ALERT, Fx.URGENT), LinearLayout.LayoutParams(dp(16), dp(16)).apply { topMargin = dp(2) })
+            r.addView(K.text(activity, tt(x), 14f, INK), K.weight(start = dp(10)))
+            card.addView(r, K.lp(top = dp(6)))
+        }
+        if (!a.child && !e.prescription) card.addView(K.text(activity, tt(e.child), 13f, SUB), K.lp(top = dp(12)))
+        card.addView(K.text(activity, l("From standard label directions. Your pack's label comes first. Healix doesn't start, stop or change prescription medicines.",
+            "मानक लेबल निर्देशों से। आपके पैक का लेबल पहले है। हीलिक्स डॉक्टर की लिखी दवा शुरू, बंद या बदलने को नहीं कहती।"), 12f, SUB), K.lp(top = dp(12)))
+        return card
     }
 
     /** Runs a health check inside a card in the conversation (one at a time). */
@@ -1557,8 +1694,8 @@ class ChatScreen(
         const val BG = 0xFFFFFFFF.toInt()
         const val FILL = 0xFFF3F2EF.toInt()
         const val USER = 0xFFEFEDE8.toInt()
-        const val INK = 0xFF16181A.toInt()
-        const val SUB = 0xFF7C8085.toInt()
+        const val INK = 0xFF0A2A66.toInt()
+        const val SUB = 0xFF4F5F78.toInt()
         const val LINE = 0x12000000
         private const val SYMPTOM_CHIP = "#symptom"
         fun granted(results: IntArray) = results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED

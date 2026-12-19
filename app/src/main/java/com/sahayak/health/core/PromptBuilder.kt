@@ -138,7 +138,8 @@ User: tum kya kar sakti ho
         val lang = if (hindi) "Hindi, in Devanagari script" else "simple English"
         val ask = "Question: " + userText.trim() + "\n\nHealth guide notes (checked facts, use only these):\n" + notes +
             "\n\nAnswer with the reply tool: 2 to 4 short, warm sentences in " + lang + ", using only the notes. " +
-            "No medicine names, no doses, no diagnosis."
+            "No medicine names, no doses, no diagnosis, no numbers that aren't in the notes. " +
+            "If the notes don't answer the question, say so and suggest a doctor or pharmacist."
         return Prompt(
             prefix = f.systemStart + SYSTEM_PROMPT + f.systemEnd,
             suffix = historyText(FollowUp.keep(userText, history), f) + f.userStart + ask + f.userEnd + f.assistantStart,

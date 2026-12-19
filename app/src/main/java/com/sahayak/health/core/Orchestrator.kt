@@ -107,9 +107,11 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
         if (found.isEmpty) found = HealthGuide.find("medicine $lookFor").takeIf { HealthGuide.hasMedicine(lookFor) } ?: generalFound()
         events.agentDone(Agent.KNOWLEDGE, "${found.notes.size} checked notes")
         events.agent(Agent.WRITER, "Writing the answer")
-        val stream = Checked(userText, events)
+        val notes = found.notesText(hindi, max = 4)
+        // Numbers in the answer must come from the notes or the question.
+        val stream = Checked(userText, events, groundedIn = notes + " " + found.warningsText(hindi) + " " + userText)
         val result = engine.generate(
-            PromptBuilder.forWriter(userText, found.notesText(hindi, max = 4), hindi, history = history),
+            PromptBuilder.forWriter(userText, notes, hindi, history = history),
             maxTokens = 220,
             grammar = if (useGrammar) writerGrammar else null,
         ) { piece -> stream.add(piece); true }
@@ -140,7 +142,9 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
      * kept or dropped, and handed on for speaking; the sentence still being written
      * is shown only while it looks safe.
      */
-    private class Checked(private val userText: String, private val events: Events) {
+    private class Checked(private val userText: String, private val events: Events, private val groundedIn: String? = null) {
+        private fun ok(s: String) = ReplyGuard.safe(s, userText) && (groundedIn == null || ReplyGuard.grounded(s, groundedIn))
+
         private val raw = StringBuilder()
         private val sentences = SentenceStream()
         private val kept = mutableListOf<String>()
@@ -152,7 +156,7 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
             raw.append(piece)
             val words = StreamPeek.replyText(raw.toString()) ?: return
             for (s in sentences.feed(words)) {
-                if (ReplyGuard.safe(s, userText)) { kept += s; events.sentence(s) } else removed++
+                if (ok(s)) { kept += s; events.sentence(s) } else removed++
             }
             val rest = sentences.rest(words)
             val shown = (kept + listOfNotNull(rest.takeIf { it.isNotEmpty() && ReplyGuard.partialSafe(it, userText) })).joinToString(" ")
@@ -162,7 +166,7 @@ class Orchestrator(private val engine: LlmEngine, var useGrammar: Boolean = true
         fun finish(): String {
             val words = StreamPeek.replyText(raw.toString()) ?: return kept.joinToString(" ")
             sentences.finish(words)?.let { s ->
-                if (ReplyGuard.safe(s, userText)) { kept += s; events.sentence(s) } else removed++
+                if (ok(s)) { kept += s; events.sentence(s) } else removed++
             }
             val text = kept.joinToString(" ")
             if (text != lastShown) events.reply(text)

@@ -458,6 +458,47 @@ object LabIntent {
             else -> null
         }
     }
+    /** A test someone asked for that a phone can't do, and what can. */
+    data class Unsupported(val en: String, val hi: String, val useEn: String, val useHi: String)
+
+    private val measure = listOf("check", "test", "measure", "scan", "jaanch", "janch", "jaanchna", "naap", "naapo", "napo", "nikalo",
+        "जाँच", "जांच", "नाप", "चेक", "टेस्ट", "kitna hai", "kitni hai", "कितना है", "कितनी है")
+
+    private val notOffered: List<Pair<List<String>, Unsupported>> = listOf(
+        listOf("blood pressure", "bp ", " bp", "bp?", "बीपी", "रक्तचाप", "raktchap") to Unsupported("blood pressure", "बीपी",
+            "A digital BP machine with an arm cuff does it at home; many pharmacies check it for free.", "बाँह पर पट्टे वाली डिजिटल बीपी मशीन से घर पर नाप सकते हैं; कई दवा की दुकानें मुफ़्त में नापती हैं।"),
+        listOf("sugar", "glucose", "diabetes test", "hba1c", "शुगर", "ग्लूकोज़", "ग्लूकोज") to Unsupported("blood sugar", "शुगर",
+            "A glucometer (finger-prick) at home, or a fasting sugar or HbA1c blood test at a lab.", "घर पर ग्लूकोमीटर (उँगली से ख़ून), या लैब में फ़ास्टिंग शुगर या HbA1c जाँच।"),
+        listOf("oxygen", "spo2", "sp02", "saturation", "oximeter", "ऑक्सीजन") to Unsupported("oxygen level (SpO2)", "ऑक्सीजन (SpO2)",
+            "A fingertip pulse oximeter. Phone cameras aren't accurate enough for oxygen yet.", "उँगली पर लगने वाला पल्स ऑक्सीमीटर। फ़ोन का कैमरा अभी ऑक्सीजन के लिए सटीक नहीं।"),
+        listOf("temperature", "fever check", "bukhar naap", "bukhar check", "बुखार नाप", "तापमान") to Unsupported("body temperature", "शरीर का तापमान",
+            "A thermometer. A phone can't measure body temperature.", "थर्मामीटर। फ़ोन शरीर का तापमान नहीं नाप सकता।"),
+        listOf("hemoglobin", "haemoglobin", "anaemia", "anemia", "khoon ki kami", "ख़ून की कमी", "खून की कमी", "हीमोग्लोबिन") to Unsupported("haemoglobin (anaemia)", "हीमोग्लोबिन (ख़ून की कमी)",
+            "A blood test (CBC) at a lab or health centre.", "लैब या स्वास्थ्य केंद्र में ख़ून की जाँच (CBC)।"),
+        listOf("cholesterol", "lipid", "कोलेस्ट्रॉल") to Unsupported("cholesterol", "कोलेस्ट्रॉल",
+            "A lipid profile blood test at a lab.", "लैब में लिपिड प्रोफ़ाइल ख़ून की जाँच।"),
+        listOf("ecg", "ekg", "heart rhythm", "afib", "irregular heart", "ईसीजी") to Unsupported("ECG or heart rhythm", "ईसीजी या दिल की लय",
+            "An ECG at a clinic. Healix can check your heart rate with the camera.", "क्लिनिक में ईसीजी। हीलिक्स कैमरा से धड़कन जाँच सकती है।"),
+        listOf("hearing", "sunne", "kaan ki jaanch", "सुनने", "कान की जाँच") to Unsupported("hearing", "सुनने की क्षमता",
+            "A hearing test (audiometry) at an ENT clinic. A phone hearing check is on Healix's list for later.", "ईएनटी क्लिनिक में सुनने की जाँच (ऑडियोमेट्री)। फ़ोन से सुनने की जाँच हीलिक्स में बाद में आएगी।"),
+        listOf("thyroid", "tsh", "थायरॉइड", "थायराइड") to Unsupported("thyroid", "थायरॉइड",
+            "A TSH blood test at a lab.", "लैब में TSH ख़ून की जाँच।"),
+        listOf("urine", "kidney", "liver", "creatinine", "पेशाब", "किडनी", "लिवर") to Unsupported("urine, kidney or liver tests", "पेशाब, किडनी या लिवर की जाँच",
+            "Blood and urine tests at a lab, as a doctor advises.", "डॉक्टर की सलाह पर लैब में ख़ून और पेशाब की जाँच।"),
+        listOf("dengue", "malaria", "covid", "typhoid", "tb test", "डेंगू", "मलेरिया", "टाइफ़ाइड", "कोविड") to Unsupported("tests for infections like dengue or malaria", "डेंगू या मलेरिया जैसी जाँच",
+            "A blood test at a lab or health centre; see a doctor if you have fever.", "लैब या स्वास्थ्य केंद्र में ख़ून की जाँच; बुखार हो तो डॉक्टर को दिखाएँ।"),
+        listOf("weight", "bmi", "वज़न", "वजन") to Unsupported("weight or BMI", "वज़न या BMI",
+            "A weighing scale. Healix can't weigh you.", "वज़न की मशीन। हीलिक्स वज़न नहीं नाप सकती।"),
+    )
+
+    /** A test that Healix can't do with a phone, when the person asks to take one. */
+    fun unsupported(text: String): Unsupported? {
+        val t = " " + text.lowercase() + " "
+        if (!has(t, measure)) return null
+        // "My BP was 150/95" reports a reading: that's a question for the guide, not a test request.
+        if (t.replace("spo2", "").replace("sp02", "").replace("hba1c", "").any { it.isDigit() }) return null
+        return notOffered.firstOrNull { (words, _) -> has(t, words) }?.second
+    }
 }
 
 /** Keeps the max/min helpers in one place for the UI's live graphs. */

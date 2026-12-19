@@ -180,7 +180,10 @@ class MainActivity : Activity() {
             tv.setTextColor(if (k == i) Fx.INDIGO else Fx.SUB)
             tv.typeface = if (k == i) Type.bold(this) else Type.body(this)
         }
-        tabPills.forEachIndexed { k, p -> p.background = if (k == i) Ui.rounded(Fx.INFO_BG, 15, this) else null }
+        tabPills.forEachIndexed { k, p ->
+            p.background = if (k == i) Ui.rounded(Fx.INFO_BG, 15, this) else null
+            if (k == i && animate && old != i) { p.scaleX = 0.6f; p.alpha = 0.4f; p.animate().scaleX(1f).alpha(1f).setInterpolator(Fx.spring(1.6f)).setDuration(320).start() }
+        }
         when (i) {
             0 -> home.refresh()
             1 -> if (old != 1) lab.open(LabIntent.Kind.MENU)

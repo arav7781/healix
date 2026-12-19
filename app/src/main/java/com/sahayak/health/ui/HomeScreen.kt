@@ -119,6 +119,9 @@ class HomeScreen(
         names.setPadding(dp(10), 0, dp(8), 0)
         names.addView(K.heading(activity, "Healix", 19f))
         val line = K.row(activity)
+        // bar and status live for the whole screen; detach them from the old header on a rebuild.
+        (bar.parent as? ViewGroup)?.removeView(bar)
+        (status.parent as? ViewGroup)?.removeView(status)
         line.addView(bar, LinearLayout.LayoutParams(dp(44), dp(4)).apply { marginEnd = dp(8) })
         status.textSize = 12f
         status.setTextColor(Fx.SUB)

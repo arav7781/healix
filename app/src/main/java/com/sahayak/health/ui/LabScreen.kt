@@ -206,11 +206,11 @@ class LabScreen(
                 LabIntent.Kind.STEADINESS to t("Phone flat at arm's length · 15 s", "फ़ोन सीधा, हाथ आगे · 15 सेकंड"),
                 LabIntent.Kind.TAPPING to t("Right hand, then left · 10 s each", "दायाँ हाथ, फिर बायाँ · 10-10 सेकंड"),
                 LabIntent.Kind.REACTION to t("Tap when the circle turns green · 5 times", "गोला हरा हो तो टैप करें · 5 बार"))
-            for ((k, how) in main) c.add(checkRow(k, how, isNew = k != LabIntent.Kind.FINGER_PULSE), 12)
+            main.forEachIndexed { i, (k, how) -> Fx.enter(c.add(checkRow(k, how, isNew = k != LabIntent.Kind.FINGER_PULSE), 12), 60L + 45L * i) }
             c.add(K.heading(activity, t("More checks", "और जाँचें"), 18f), 22)
             for (k in listOf(LabIntent.Kind.BREATHING, LabIntent.Kind.SIT_TO_STAND, LabIntent.Kind.NEAR_VISION, LabIntent.Kind.FACE_PULSE)) {
                 val ch = Catalog.byKind(k) ?: continue
-                c.add(checkRow(k, t(ch.howEn, ch.howHi), false), 12)
+                Fx.enter(c.add(checkRow(k, t(ch.howEn, ch.howHi), false), 12), 330L)
             }
             disclaimer(c)
             val road = c.card(t("Researched, not offered yet", "शोध हुआ, अभी उपलब्ध नहीं"), color = Color.WHITE)
@@ -456,7 +456,7 @@ class LabScreen(
         fun count(n: Int, label: String) { number.text = "$n"; unit.text = label }
 
         fun progress(done: Float, left: Int) {
-            ring.fraction = 1f - done.coerceIn(0f, 1f)
+            ring.animateTo(1f - done.coerceIn(0f, 1f))
             number.text = "$left"
             unit.text = t("seconds left", "सेकंड बाक़ी")
         }
@@ -1075,7 +1075,13 @@ class LabScreen(
             }
             avg.text = if (results.isEmpty()) t("No tries yet", "अभी कोई कोशिश नहीं") else t("Average ${results.sum() / results.size} ms", "औसत ${results.sum() / results.size} ms")
         }
-        val goGreen = Runnable { if (phase == "wait") { greenAt = System.nanoTime(); phase = "go"; paint() } }
+        val goGreen = Runnable {
+            if (phase == "wait") {
+                greenAt = System.nanoTime(); phase = "go"; paint()
+                circle.scaleX = 0.94f; circle.scaleY = 0.94f
+                circle.animate().scaleX(1f).scaleY(1f).setInterpolator(Fx.spring(2f)).setDuration(220).start()
+            }
+        }
         fun arm() {
             phase = "wait"; greenAt = 0L; paint()
             main.postDelayed(goGreen, (1200 + rnd.nextInt(1800)).toLong())
@@ -1330,6 +1336,16 @@ class TumblingE(context: Context) : View(context) {
 class RingTimer(context: Context) : View(context) {
     var fraction = 1f
         set(v) { field = v; invalidate() }
+    private var anim: android.animation.ValueAnimator? = null
+    /** Glides to [f] instead of jumping, so the ring empties smoothly. */
+    fun animateTo(f: Float) {
+        anim?.cancel()
+        val a = android.animation.ValueAnimator.ofFloat(fraction, f)
+        a.duration = 180
+        a.addUpdateListener { fraction = it.animatedValue as Float }
+        a.start()
+        anim = a
+    }
     private val d = resources.displayMetrics.density
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14 * d; color = 0xFFE6ECF4.toInt() }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14 * d; color = Fx.TEAL; strokeCap = Paint.Cap.ROUND }

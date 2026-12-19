@@ -1,13 +1,33 @@
 <p align="center"><img src="docs/healix-banner.png" alt="Healix: offline health companion for Android. Your Health. Our Care." width="100%"></p>
 
-# Healix v0.7: offline health app for Android
+# Healix v0.8: offline health app for Android
 
 Healix (हीलिक्स, formerly Sahayak) is a voice-first health companion for older people
 in India. Everything runs on the phone, and the app has no internet permission.
-v0.7 installs over earlier versions (same package, com.sahayak.health, and the same
+v0.8 installs over earlier versions (same package, com.sahayak.health, and the same
 test key), so your imported model and settings stay.
 
-## What's new in v0.7
+## What's new in v0.8
+- **Fixed: Healix closed when Home was rebuilt** (after the walkthrough, a language change or
+  Dismiss on the crash card). Two parts of the Home header were added twice.
+- **Medicine help.** Ask "bukhar ki dawai", "crocin kitni leni chahiye" or "medicine for
+  allergy" and Healix shows a checked card: what it's for, the standard adult label dose and the
+  most in 24 hours, who should ask a doctor first, and when to get help. Covers paracetamol,
+  ibuprofen, Combiflam, cetirizine, ORS and antacids; antibiotics and aspirin get "prescription
+  only" cards. Children under 12 get the pack's weight chart and the pharmacist, never an amount.
+  Healix still never starts, stops or changes a prescription medicine. The symptom result links
+  to this help ("Medicines that may help").
+- **More accurate answers.** Answers written from the health guide keep only numbers that are
+  in the checked notes; the model is told to say when the guide doesn't cover a question.
+- **Checks from chat.** "Check my balance" now asks "Do you want to take the Balance check now?"
+  with Start check and Not now. Tests a phone can't do (BP, sugar, oxygen, ECG, cholesterol,
+  thyroid, hearing...) get a plain answer and what can measure them.
+- **More motion:** staggered cards on Checks and My record, a smooth countdown ring, the result
+  shape popping in, answer rows that spring, and the tab highlight sliding in.
+- New evals: medicine routing (27), medicine safety (120), tests a phone can't do (20) and
+  answer numbers (5). 86 host tests pass.
+
+## What came in v0.7
 - **Fixed: Healix closed straight after opening.** The Checks screen used its back arrow
   before the arrow was created. That and five other parts set up in the wrong order are fixed.
   If Healix ever closes by itself again, Home shows a card to copy the details (kept on the
@@ -169,8 +189,8 @@ was still too far off for medical use (mean error about 5%, Hoffman et al., *npj
 Medicine* 2022). Each of these would need its own study and regulatory advice first.
 
 ## 1. Install
-Send `Healix-v0.7.0.apk` to your phone and open it, or use
-`adb install -r Healix-v0.7.0.apk`. Android 9 or newer, 64-bit ARM.
+Send `Healix-v0.8.0.apk` to your phone and open it, or use
+`adb install -r Healix-v0.8.0.apk`. Android 9 or newer, 64-bit ARM.
 Play Protect may warn about an unknown developer, because it's a test build.
 
 ## 2. The model
@@ -243,7 +263,7 @@ sudo apt-get install aapt zipalign apksigner dalvik-exchange android-sdk-platfor
   openjdk-17-jdk-headless cmake ninja-build python3-pip
 pip install ziglang==0.14.1        # cross-compiler for the engine
 engine/build_engine.sh             # only after changing engine/ or llama.cpp
-./build_apk.sh                     # writes build/Healix-v0.7.0.apk (no model inside)
+./build_apk.sh                     # writes build/Healix-v0.8.0.apk (no model inside)
 tools/get_model.sh                 # downloads the 1 GB model into models/
 SAHAYAK_MODEL=models/Qwen3.5-2B-UD-Q2_K_XL.gguf ./build_apk.sh   # APK with the model inside
 ```

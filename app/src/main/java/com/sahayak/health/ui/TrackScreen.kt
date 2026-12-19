@@ -59,6 +59,7 @@ class TrackScreen(private val activity: Activity, private val runCheck: (com.sah
         symptoms()
         medicines()
         activityWeek()
+        for (i in 2 until col.childCount) Fx.enter(col.getChildAt(i), 30L * minOf(i, 12))
     }
 
     private fun section(title: String, right: String? = null) {
